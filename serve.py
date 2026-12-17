@@ -233,8 +233,9 @@ def launch(p, tool):
     else:
         made = json.loads(rex("new", p.name, "-c", str(p), "--window", tab, "--json"))
         sid, label, block = made["session_id"], p.name, made["initial_windows"][0]["block_ids"][0]
-    rex("send", "-b", block, cmd)  # typed into a shell, so the tab survives the tool exiting
-    rex("send-key", "-b", block, "enter")
+    # -s: rex resolves blocks in the caller's own session unless told which one
+    rex("send", "-s", sid, "-b", block, cmd)  # typed into a shell, so the tab survives the tool exiting
+    rex("send-key", "-s", sid, "-b", block, "enter")
     try:
         rex("do", "session.select", f"session_id={sid}")
         shown = True
