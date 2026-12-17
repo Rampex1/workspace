@@ -5,6 +5,11 @@ const live = document.getElementById('live');
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ACRONYMS = { ai: 'AI', yt: 'YT', modelspec: 'ModelSpec', api: 'API', ui: 'UI', ml: 'ML', llm: 'LLM' };
+/** Display name for a folder: 'system-design' → 'System Design', 'PersonalPortfolio' → 'Personal Portfolio'. */
+const pretty = (n) => n.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-_\s]+/).filter(Boolean)
+  .map((w) => ACRONYMS[w.toLowerCase()] || w[0].toUpperCase() + w.slice(1)).join(' ');
+const glyph = (p) => p.logo ? `<img class="glyph" src="${esc(p.logo)}" alt="">` : `<span class="glyph">${esc(p.name[0].toUpperCase())}</span>`;
 const hue = (name) => { let h = 5381; for (const c of name) h = (h * 33) ^ c.charCodeAt(0); return Math.abs(h * 137) % 360; };
 const acc = (h, a = 1) => `oklch(0.8 0.13 ${h} / ${a})`;
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -92,6 +97,7 @@ const needsYou = (p) => p.dirty || p.ahead || p.behind || p.prs || p.ci?.conclus
 
 async function home() {
   crumbs.innerHTML = '';
+  document.title = 'Workspace';
   const data = await api('/api/projects');
   const ps = data.projects.sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
   const all = {};
@@ -125,7 +131,7 @@ async function home() {
       </div>
     </section>
     <section class="panel cal"><div class="ph"><h2>Activity</h2><span class="count">all projects · all branches</span><span class="right">${year.toLocaleString()} commits in the last year</span></div>
-      ${calendar(all, 165, (k, n) => n ? `${k}: ${n} commits\n${by[k].sort((a, b) => b[1] - a[1]).map(([p, c]) => `  ${p}  ${c}`).join('\n')}` : `${k}: no commits`)}</section>
+      ${calendar(all, 165, (k, n) => n ? `${k}: ${n} commits\n${by[k].sort((a, b) => b[1] - a[1]).map(([p, c]) => `  ${pretty(p)}  ${c}`).join('\n')}` : `${k}: no commits`)}</section>
     <div class="home-grid">
       <section>
         <div class="ph" style="margin-top:4px"><h2>Projects</h2><span class="count">${shown.length}</span>
@@ -133,8 +139,8 @@ async function home() {
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}">
-            <div class="card-top"><span class="glyph">${esc(p.name[0].toUpperCase())}</span>
-              <div style="min-width:0"><h3>${esc(p.name)}</h3><span class="branch">${p.git ? '⎇ ' + esc(p.branch) : 'not a git repo'}</span></div>
+            <div class="card-top">${glyph(p)}
+              <div style="min-width:0"><h3>${esc(pretty(p.name))}</h3><span class="branch">${p.git ? '⎇ ' + esc(p.branch) : 'not a git repo'}</span></div>
               <span class="when">${rel(lastAt(p))}</span></div>
             <p class="desc">${esc(p.desc) || '<span style="color:var(--muted)">No README yet.</span>'}</p>
             ${p.git ? `<div class="spark" title="${sumDays(p.days, 30)} commits in the last 30 days">${spark(p.days, h)}</div>` : ''}
@@ -146,7 +152,7 @@ async function home() {
       </section>
       <aside class="panel feed"><div class="ph"><h2>Recent commits</h2><span class="right">all projects</span></div>
         <ol>${feed.map((c) => `<li style="--h:${hue(c.p)}"><span class="dot"></span><div><div class="msg">${esc(c.msg)}</div>
-          <div class="meta"><a href="#/p/${encodeURIComponent(c.p)}">${esc(c.p)}</a> · ${esc(c.sha)} · ${rel(c.at)}</div></div></li>`).join('')}</ol></aside>
+          <div class="meta"><a href="#/p/${encodeURIComponent(c.p)}">${esc(pretty(c.p))}</a> · ${esc(c.sha)} · ${rel(c.at)}</div></div></li>`).join('')}</ol></aside>
     </div></div>`;
   app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; home(); }));
 }
@@ -185,7 +191,8 @@ async function project(name, reuse) {
   const p = reuse && cur?.name === name ? cur : (cur = await api('/api/project/' + encodeURIComponent(name)));
   const h = hue(p.name);
   document.documentElement.style.setProperty('--h', h);
-  crumbs.innerHTML = `<span>/</span><b>${esc(p.name)}</b>`;
+  crumbs.innerHTML = `<span>/</span><b>${esc(pretty(p.name))}</b>`;
+  document.title = `${pretty(p.name)} · Workspace`;
   const docs = Object.entries(p.docs || {});
   const tab = docTab[name] && p.docs[docTab[name]] ? docTab[name] : docs[0]?.[0];
   const g = p.gh || { prs: [], runs: [] };
@@ -217,8 +224,8 @@ async function project(name, reuse) {
   };
 
   app.innerHTML = `<div class="fade-in" style="--h:${h}">
-    <header class="p-hero"><span class="glyph">${esc(p.name[0].toUpperCase())}</span>
-      <div><h1>${esc(p.name)}</h1><p>${esc(p.desc) || 'No README yet.'}</p>
+    <header class="p-hero">${glyph(p)}
+      <div><h1>${esc(pretty(p.name))}</h1><p>${esc(p.desc) || 'No README yet.'}</p>
         <div class="chips">
           ${p.git ? `<span class="pill acc">⎇ ${esc(p.branch)}</span>` : '<span class="pill">not a git repo</span>'}
           ${p.repo ? `<a class="pill" href="https://github.com/${esc(p.repo)}" target="_blank" rel="noopener">↗ ${esc(p.repo)}</a>` : ''}

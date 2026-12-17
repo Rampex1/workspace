@@ -87,6 +87,18 @@ def describe(p):
     return ""
 
 
+LOGO_PATHS = ("logo.svg", "icon.svg", "favicon.svg", "public/logo.svg", "public/favicon.svg", "public/icon.svg",
+              "img/icon.svg", "assets/brand/logo.svg", "assets/brand/logo.png", "logo.png", "icon.png")
+
+
+def logo(p):
+    """The project's own logo if it has one, else one drawn for it in workspace/logos/, else None (a letter)."""
+    rel = next((r for r in LOGO_PATHS if (p / r).is_file()), None)
+    if rel:
+        return f"/raw/{p.name}/{rel}"
+    return f"/raw/{HERE.name}/logos/{p.name}.svg" if (HERE / "logos" / f"{p.name}.svg").is_file() else None
+
+
 def repo_of(url):
     m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", url.strip())
     return m.group(1) if m else None
@@ -150,7 +162,7 @@ def runs(p, limit):
 
 
 def summary(p):
-    s = {"name": p.name, "path": str(p), "desc": describe(p), "git": (p / ".git").exists()}
+    s = {"name": p.name, "path": str(p), "desc": describe(p), "git": (p / ".git").exists(), "logo": logo(p)}
     if not s["git"]:
         return s
     remote = git(p, "remote", "get-url", "origin").strip()
