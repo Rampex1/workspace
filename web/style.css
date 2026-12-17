@@ -145,7 +145,7 @@ button.pill:hover { border-color: var(--line2); color: var(--ink); }
 .md th, .md td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .md th { color: var(--muted); font: 600 11.5px var(--mono); text-transform: uppercase; letter-spacing: .05em; }
 .md img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); }
-.md blockquote { margin: 0 0 1em; padding: 4px 16px; border-left: 3px solid var(--acc); color: var(--ink2); }
+.md blockquote { margin: 0 0 1em; padding: 4px 16px; border-left: 3px solid var(--line2); color: var(--muted); }
 .md hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
 
 .runs { display: flex; flex-direction: column; gap: 12px; }
