@@ -228,6 +228,15 @@ def detail(p):
     return s
 
 
+ACRONYMS = {"ai": "AI", "yt": "YT", "modelspec": "ModelSpec", "api": "API", "ui": "UI", "ml": "ML", "llm": "LLM"}
+
+
+def pretty(name):
+    """Display name, same rule as the page: 'system-design' → 'System Design'. (Keep in step with app.js.)"""
+    words = re.split(r"[-_\s]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", name))
+    return " ".join(ACRONYMS.get(w.lower(), w[:1].upper() + w[1:]) for w in words if w)
+
+
 def rex(*args):
     r = subprocess.run(["rex", *args], capture_output=True, text=True, timeout=20)
     if r.returncode:
@@ -238,13 +247,15 @@ def rex(*args):
 def launch(p, tool):
     """New tab running TOOL in the Rex session named after the project (created if missing), then show it."""
     tab, cmd = TOOLS[tool]
-    session = next((s for s in json.loads(rex("ls", "--json"))["sessions"] if s.get("label", "").lower() == SESSION_NAMES.get(p.name, p.name).lower()), None)
+    want = {SESSION_NAMES.get(p.name, pretty(p.name)).lower(), p.name.lower()}  # also finds sessions named after the folder
+    session = next((s for s in json.loads(rex("ls", "--json"))["sessions"] if s.get("label", "").lower() in want), None)
     if session:
         sid, label = session["session_id"], session["label"]
         block = json.loads(rex("window", "new", tab, "-s", sid, "-c", str(p), "--json"))["block_ids"][0]
     else:
-        made = json.loads(rex("new", p.name, "-c", str(p), "--window", tab, "--json"))
-        sid, label, block = made["session_id"], p.name, made["initial_windows"][0]["block_ids"][0]
+        label = SESSION_NAMES.get(p.name, pretty(p.name))
+        made = json.loads(rex("new", label, "-c", str(p), "--window", tab, "--json"))
+        sid, block = made["session_id"], made["initial_windows"][0]["block_ids"][0]
     # -s: rex resolves blocks in the caller's own session unless told which one
     rex("send", "-s", sid, "-b", block, cmd)  # typed into a shell, so the tab survives the tool exiting
     rex("send-key", "-s", sid, "-b", block, "enter")
