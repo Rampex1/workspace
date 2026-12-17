@@ -3,8 +3,9 @@
 
     python3 serve.py            # → http://localhost:4747
 
-Reads only: git, the orchestrator's .orchestrate/ runs, STATUS/README files and `gh` (PRs, CI).
-Binds to 127.0.0.1 and rejects foreign Host headers, so no other site or machine can read it.
+Reads git, the orchestrator's .orchestrate/ runs, STATUS/README files and `gh` (PRs, CI).
+Its one action, POST /api/launch, opens Claude, Codex or the orchestrator in a Rex tab in a project folder.
+Binds to 127.0.0.1, rejects foreign Host headers, and only takes launches from its own page's Origin.
 """
 import json
 import os
@@ -28,6 +29,7 @@ LANGS = {
     ".swift": "Swift", ".kt": "Kotlin", ".sql": "SQL", ".vue": "Vue", ".svelte": "Svelte", ".lua": "Lua", ".rb": "Ruby",
 }
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
+TOOLS = {"claude": ("Claude", "claude"), "codex": ("Codex", "codex"), "orchestrate": ("Orchestrator", "orchestrate")}  # tool → (tab name, command)
 
 
 def sh(cwd, *args, timeout=15):
@@ -213,12 +215,60 @@ def detail(p):
     return s
 
 
+def rex(*args):
+    r = subprocess.run(["rex", *args], capture_output=True, text=True, timeout=20)
+    if r.returncode:
+        raise RuntimeError((r.stderr or r.stdout).strip()[:300] or "rex failed")
+    return r.stdout
+
+
+def launch(p, tool):
+    """New tab running TOOL in the Rex session named after the project (created if missing), then show it."""
+    tab, cmd = TOOLS[tool]
+    session = next((s for s in json.loads(rex("ls", "--json"))["sessions"] if s.get("label", "").lower() == p.name.lower()), None)
+    if session:
+        sid, label = session["session_id"], session["label"]
+        block = json.loads(rex("window", "new", tab, "-s", sid, "-c", str(p), "--json"))["block_ids"][0]
+    else:
+        made = json.loads(rex("new", p.name, "-c", str(p), "--window", tab, "--json"))
+        sid, label, block = made["session_id"], p.name, made["initial_windows"][0]["block_ids"][0]
+    rex("send", "-b", block, cmd)  # typed into a shell, so the tab survives the tool exiting
+    rex("send-key", "-b", block, "enter")
+    try:
+        rex("do", "session.select", f"session_id={sid}")
+        shown = True
+    except (RuntimeError, subprocess.SubprocessError):
+        shown = False  # Rex's Remote Control is off, or several apps are connected
+    return {"session": label, "created": session is None, "shown": shown, "tab": tab}
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(HERE / "web"), **k)
 
+    def local(self):
+        return self.headers.get("Host", "").rsplit(":", 1)[0] in ("localhost", "127.0.0.1")
+
+    def do_POST(self):
+        # Only our own page may launch: other sites can't forge Origin, and the Host check stops DNS rebinding.
+        if not self.local() or self.headers.get("Origin") not in (f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"):
+            return self.send_error(403)
+        if urlparse(self.path).path != "/api/launch":
+            return self.send_error(404)
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)))
+        except ValueError:
+            return self.send_error(400)
+        name, tool = body.get("project"), body.get("tool")
+        if name not in {d.name for d in projects()} or tool not in TOOLS:
+            return self.send_error(400)
+        try:
+            return self.json(launch(ROOT / name, tool))
+        except (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
+            return self.json({"error": str(e)}, 502)
+
     def do_GET(self):
-        if self.headers.get("Host", "").rsplit(":", 1)[0] not in ("localhost", "127.0.0.1"):
+        if not self.local():
             return self.send_error(403)
         path = unquote(urlparse(self.path).path)
         names = {d.name for d in projects()}
@@ -241,9 +291,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(404)
         return super().do_GET()
 
-    def json(self, obj):
+    def json(self, obj, code=200):
         body = json.dumps(obj).encode()
-        self.send_response(200)
+        self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()

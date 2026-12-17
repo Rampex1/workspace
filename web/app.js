@@ -102,6 +102,11 @@ async function home() {
   const dirty = ps.reduce((a, p) => a + (p.dirty || 0), 0), prs = ps.reduce((a, p) => a + (p.prs || 0), 0);
   const today = ps.filter((p) => lastAt(p) && Date.now() - new Date(lastAt(p)) < DAY).length;
   const hr = new Date().getHours(), first = (data.user || '').split(' ')[0];
+  const owners = {}; ps.forEach((p) => { const o = p.repo?.split('/')[0]; if (o) owners[o] = (owners[o] || 0) + 1; });
+  const owner = Object.entries(owners).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const initial = esc((first || owner || '?')[0].toUpperCase());
+  const avatar = `<a class="avatar" ${owner ? `href="https://github.com/${esc(owner)}" target="_blank" rel="noopener" title="@${esc(owner)} on GitHub"` : ''}>${owner
+    ? `<img src="https://github.com/${esc(owner)}.png?size=200" alt="" onerror="this.outerHTML='<span>${initial}</span>'">` : `<span>${initial}</span>`}</a>`;
   const greet = `${hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}.`;
 
   const feed = ps.flatMap((p) => (p.recent || []).map((c) => ({ ...c, p: p.name }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 22);
@@ -109,9 +114,9 @@ async function home() {
 
   app.innerHTML = `<div class="fade-in">
     <section class="hello">
-      <div><div class="date">${new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+      <div class="me">${avatar}<div><div class="date">${new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <h1>${greet}</h1>
-        <p>${ps.length} projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div>
+        <p>${owner ? `<a href="https://github.com/${esc(owner)}" target="_blank" rel="noopener" style="color:var(--ink)">@${esc(owner)}</a> · ` : ''}${ps.length} projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div></div>
       <div class="stats">
         <div class="stat"><b>${week}</b><span>commits · 7d</span></div>
         <div class="stat"><b>${streak}</b><span>day streak</span></div>
@@ -183,7 +188,6 @@ async function project(name, reuse) {
   crumbs.innerHTML = `<span>/</span><b>${esc(p.name)}</b>`;
   const docs = Object.entries(p.docs || {});
   const tab = docTab[name] && p.docs[docTab[name]] ? docTab[name] : docs[0]?.[0];
-  const orch = `cd ${JSON.stringify(p.path)} && orchestrate`;
   const g = p.gh || { prs: [], runs: [] };
 
   // commits grouped by day
@@ -221,7 +225,11 @@ async function project(name, reuse) {
           ${p.repo && g.prs.length ? `<a class="pill acc" href="https://github.com/${esc(p.repo)}/pulls" target="_blank" rel="noopener">${g.prs.length} open PR${g.prs.length > 1 ? 's' : ''}</a>` : ''}
           ${p.ci ? `<a class="pill ${p.ci.conclusion === 'success' ? 'ok' : p.ci.conclusion === 'failure' ? 'bad' : 'warn'}" href="${esc(p.ci.url)}" target="_blank" rel="noopener">CI ${esc(p.ci.conclusion || '')}</a>` : ''}
           <button class="pill" type="button" data-copy="${esc(p.path)}" data-label="path">⧉ copy path</button>
-          <button class="pill" type="button" data-copy="${esc(orch)}" data-label="orchestrate command" title="${esc(orch)}">⚙ copy “orchestrate” here</button>
+        </div>
+        <div class="launch" role="group" aria-label="Open in Rex">
+          <span class="launch-label">Open in Rex</span>
+          ${[['claude', 'Claude', 40], ['codex', 'Codex', 250], ['orchestrate', 'Orchestrator', 165]].map(([t, l, hh]) =>
+            `<button type="button" data-launch="${t}" style="--th:${hh}"><i></i>${l}</button>`).join('')}
         </div></div></header>
 
     ${p.git ? `<div class="tiles">
@@ -244,7 +252,7 @@ async function project(name, reuse) {
           <span class="right">${runs.length ? 'from .orchestrate/' : ''}</span></div>
           ${runs.length ? `<div class="runs">${(expanded.has('runs') ? runs : runs.slice(0, 4)).map(runHtml).join('')}</div>
             ${runs.length > 4 ? `<button class="more" data-more="runs" type="button">${expanded.has('runs') ? 'show fewer' : `show all ${runs.length} runs`}</button>` : ''}`
-            : `<div class="empty">No orchestrator runs here yet. Copy the command above and start one.</div>`}</section>
+            : `<div class="empty">No orchestrator runs here yet. Use Open in Rex → Orchestrator above to start one.</div>`}</section>
         ${p.git ? `<section class="panel"><div class="ph"><h2>Commits</h2><span class="count">latest ${p.log.length}</span></div><ul class="commits">${commits}</ul></section>` : ''}
       </div>
       <aside>
@@ -271,6 +279,18 @@ async function project(name, reuse) {
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { docTab[name] = b.dataset.tab; project(name, true); }));
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
   app.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy, b.dataset.label)));
+  app.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => launch(p.name, b)));
+}
+
+async function launch(name, btn) {
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/launch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: name, tool: btn.dataset.launch }) });
+    const res = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+    if (res.error) throw new Error(res.error);
+    toast(`${res.tab} opened in Rex · ${res.created ? 'new session ' : ''}${res.session}${res.shown ? '' : ' (switch to it in Rex)'}`);
+  } catch (e) { toast(`Couldn't open it: ${e.message}`); }
+  finally { btn.disabled = false; }
 }
 
 // ---------- router ----------
