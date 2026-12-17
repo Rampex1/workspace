@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "web/style.css"
+        ],
+        "createdAt": "2026-12-17T21:15:26.696Z",
+        "reason": "Claude: flagged line is the standard markdown blockquote rule (neutral grey, GitHub convention) in rendered README docs, not a card accent"
+      }
+    ]
+  }
+}
