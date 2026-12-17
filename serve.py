@@ -287,9 +287,15 @@ class Handler(SimpleHTTPRequestHandler):
         path = unquote(urlparse(self.path).path)
         names = {d.name for d in projects()}
         if path == "/api/projects":
+            try:  # folder names moved to the Archive tab; edit archive.json to change
+                archived = set(json.loads((HERE / "archive.json").read_text()))
+            except (OSError, ValueError):
+                archived = set()
             with ThreadPoolExecutor(8) as pool:
-                return self.json({"root": str(ROOT), "user": git(ROOT / "workspace", "config", "user.name").strip(),
-                                  "projects": list(pool.map(summary, projects()))})
+                ps = list(pool.map(summary, projects()))
+            for s in ps:
+                s["archived"] = s["name"] in archived
+            return self.json({"root": str(ROOT), "user": git(HERE, "config", "user.name").strip(), "projects": ps})
         if path.startswith("/api/project/"):
             name = path.split("/", 3)[3]
             return self.json(detail(ROOT / name)) if name in names else self.send_error(404)

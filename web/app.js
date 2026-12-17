@@ -77,7 +77,7 @@ async function api(path) {
 }
 
 // ---------- home ----------
-let filter = 'all';
+let filter = 'active';
 function badges(p) {
   const b = [];
   if (!p.git) b.push('<span class="pill">no git</span>');
@@ -93,7 +93,7 @@ function badges(p) {
   return b.join('');
 }
 const lastAt = (p) => p.recent?.[0]?.at || '';
-const needsYou = (p) => p.dirty || p.ahead || p.behind || p.prs || p.ci?.conclusion === 'failure';
+const needsYou = (p) => !p.archived && (p.dirty || p.ahead || p.behind || p.prs || p.ci?.conclusion === 'failure');
 
 async function home() {
   crumbs.innerHTML = '';
@@ -105,7 +105,8 @@ async function home() {
   for (const p of ps) for (const [k, n] of Object.entries(p.days || {})) { all[k] = (all[k] || 0) + n; (by[k] ||= []).push([p.name, n]); }
   const week = sumDays(all, 7), year = Object.values(all).reduce((a, b) => a + b, 0);
   let streak = 0; for (let i = all[dayKey(new Date())] ? 0 : 1; all[dayKey(new Date(Date.now() - i * DAY))]; i++) streak++;
-  const dirty = ps.reduce((a, p) => a + (p.dirty || 0), 0), prs = ps.reduce((a, p) => a + (p.prs || 0), 0);
+  const live = ps.filter((p) => !p.archived);
+  const dirty = live.reduce((a, p) => a + (p.dirty || 0), 0), prs = live.reduce((a, p) => a + (p.prs || 0), 0);
   const today = ps.filter((p) => lastAt(p) && Date.now() - new Date(lastAt(p)) < DAY).length;
   const hr = new Date().getHours(), first = (data.user || '').split(' ')[0];
   const owners = {}; ps.forEach((p) => { const o = p.repo?.split('/')[0]; if (o) owners[o] = (owners[o] || 0) + 1; });
@@ -116,13 +117,13 @@ async function home() {
   const greet = `${hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}.`;
 
   const feed = ps.flatMap((p) => (p.recent || []).map((c) => ({ ...c, p: p.name }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 22);
-  const shown = ps.filter((p) => filter === 'all' || (filter === 'attention' ? needsYou(p) : Date.now() - new Date(lastAt(p) || 0) > 14 * DAY));
+  const shown = ps.filter((p) => (filter === 'archive' ? p.archived : filter === 'attention' ? needsYou(p) : !p.archived));
 
   app.innerHTML = `<div class="fade-in">
     <section class="hello">
       <div class="me">${avatar}<div><div class="date">${new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <h1>${greet}</h1>
-        <p>${owner ? `<a href="https://github.com/${esc(owner)}" target="_blank" rel="noopener" style="color:var(--ink)">@${esc(owner)}</a> · ` : ''}${ps.length} projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div></div>
+        <p>${owner ? `<a href="https://github.com/${esc(owner)}" target="_blank" rel="noopener" style="color:var(--ink)">@${esc(owner)}</a> · ` : ''}${live.length} active projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div></div>
       <div class="stats">
         <div class="stat"><b>${week}</b><span>commits · 7d</span></div>
         <div class="stat"><b>${streak}</b><span>day streak</span></div>
@@ -135,7 +136,7 @@ async function home() {
     <div class="home-grid">
       <section>
         <div class="ph" style="margin-top:4px"><h2>Projects</h2><span class="count">${shown.length}</span>
-          <div class="filters" role="group">${[['all', 'All'], ['attention', 'Needs attention'], ['quiet', 'Quiet 14d+']].map(([v, l]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+          <div class="filters" role="group">${[['active', 'Active', live.length], ['attention', 'Needs attention', live.filter(needsYou).length], ['archive', 'Archive', ps.length - live.length]].map(([v, l, n]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${l} <span style="opacity:.55">${n}</span></button>`).join('')}</div></div>
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}">
@@ -148,7 +149,7 @@ async function home() {
             <div class="badges">${badges(p)}</div>
             ${langBar(p.langs)}
           </a>`;
-        }).join('') || '<div class="empty">Nothing here. Nice.</div>'}</div>
+        }).join('') || `<div class="empty">${filter === 'archive' ? 'Nothing archived. Add folder names to workspace/archive.json.' : 'Nothing needs you. Nice.'}</div>`}</div>
       </section>
       <aside class="panel feed"><div class="ph"><h2>Recent commits</h2><span class="right">all projects</span></div>
         <ol>${feed.map((c) => `<li style="--h:${hue(c.p)}"><span class="dot"></span><div><div class="msg">${esc(c.msg)}</div>
