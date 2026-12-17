@@ -1,0 +1,293 @@
+// Workspace — renders /api/projects (home) and /api/project/<name> (detail). Hash routes: #/ and #/p/<name>.
+const app = document.getElementById('app');
+const crumbs = document.getElementById('crumbs');
+const live = document.getElementById('live');
+
+// ---------- helpers ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hue = (name) => { let h = 5381; for (const c of name) h = (h * 33) ^ c.charCodeAt(0); return Math.abs(h * 137) % 360; };
+const acc = (h, a = 1) => `oklch(0.8 0.13 ${h} / ${a})`;
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const DAY = 864e5;
+function rel(iso) {
+  if (!iso) return '';
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
+  if (s < 86400 * 365) return `${Math.floor(s / 86400 / 30)}mo ago`;
+  return `${(s / 86400 / 365).toFixed(1)}y ago`;
+}
+function age(iso) {
+  const d = (Date.now() - new Date(iso)) / DAY;
+  return d < 1 ? 'today' : d < 60 ? `${Math.round(d)} days` : d < 730 ? `${Math.round(d / 30)} months` : `${(d / 365).toFixed(1)} years`;
+}
+const sumDays = (days, n) => { let t = 0; const now = new Date(); for (let i = 0; i < n; i++) t += days?.[dayKey(new Date(now - i * DAY))] || 0; return t; };
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 1600); }
+async function copy(text, label) { try { await navigator.clipboard.writeText(text); toast(`Copied ${label}`); } catch { prompt('Copy:', text); } }
+const LANG_HUE = { Python: 250, TypeScript: 225, JavaScript: 95, GDScript: 200, Astro: 25, HTML: 40, CSS: 300, Shell: 140, TeX: 170, Shader: 330, Jupyter: 60, Java: 15, 'C++': 340, C: 0, Go: 190, Rust: 30, SQL: 270, Svelte: 10, Vue: 150 };
+const langColor = (n) => `oklch(0.72 0.12 ${LANG_HUE[n] ?? hue(n)})`;
+function langBar(langs, legend = false) {
+  if (!langs?.length) return '';
+  const bar = `<div class="langbar">${langs.map((l) => `<span style="width:${l.pct}%;background:${langColor(l.name)}" title="${esc(l.name)} ${l.pct}%"></span>`).join('')}</div>`;
+  return legend ? bar + `<div class="legend">${langs.map((l) => `<span><i style="background:${langColor(l.name)}"></i>${esc(l.name)} ${l.pct}%</span>`).join('')}</div>` : bar;
+}
+
+// ---------- charts ----------
+/** GitHub-style year grid. days: {YYYY-MM-DD: n}. tip(key, n) → tooltip text. */
+function calendar(days, h, tip = (k, n) => `${k}: ${n} commit${n === 1 ? '' : 's'}`) {
+  const C = 14, X0 = 30, Y0 = 20, today = new Date(); today.setHours(12, 0, 0, 0);
+  const start = new Date(today - (52 * 7 + today.getDay()) * DAY);
+  const max = Math.max(1, ...Object.values(days || {}));
+  let cells = '', months = '', lastMonth = -1;
+  for (let i = 0; ; i++) {
+    const d = new Date(+start + i * DAY);
+    if (d > today) break;
+    const col = Math.floor(i / 7), row = i % 7, k = dayKey(d), n = days?.[k] || 0;
+    const lvl = n ? Math.min(4, Math.ceil(4 * Math.sqrt(n / max))) : 0;
+    const fill = lvl ? acc(h, [0, 0.28, 0.5, 0.75, 1][lvl]) : 'var(--line)';
+    cells += `<rect class="day" x="${X0 + col * C}" y="${Y0 + row * C}" width="11" height="11" rx="2.5" fill="${fill}"><title>${esc(tip(k, n))}</title></rect>`;
+    if (row === 0 && d.getMonth() !== lastMonth && d.getDate() <= 7) { lastMonth = d.getMonth(); months += `<text x="${X0 + col * C}" y="12">${d.toLocaleString('en', { month: 'short' })}</text>`; }
+  }
+  const labels = [[1, 'Mon'], [3, 'Wed'], [5, 'Fri']].map(([r, t]) => `<text x="0" y="${Y0 + r * C + 9}">${t}</text>`).join('');
+  return `<svg viewBox="0 0 ${X0 + 53 * C} ${Y0 + 7 * C}" role="img" aria-label="Commit calendar"><g style="font:500 10px var(--mono);fill:var(--muted)">${months}${labels}</g>${cells}</svg>
+    <div class="cal-foot">less ${[0, 1, 2, 3, 4].map((l) => `<i style="background:${l ? acc(h, [0, 0.28, 0.5, 0.75, 1][l]) : 'var(--line)'}"></i>`).join('')} more</div>`;
+}
+function spark(days, h) {
+  const now = new Date(), vals = Array.from({ length: 30 }, (_, i) => days?.[dayKey(new Date(now - (29 - i) * DAY))] || 0);
+  const max = Math.max(1, ...vals);
+  return `<svg viewBox="0 0 300 34" preserveAspectRatio="none" aria-hidden="true">${vals.map((v, i) => {
+    const bh = v ? Math.max(4, (v / max) * 32) : 2;
+    return `<rect x="${i * 10 + 1}" y="${34 - bh}" width="8" height="${bh}" rx="1.5" fill="${v ? acc(h, 0.35 + 0.65 * (v / max)) : 'var(--line2)'}"/>`;
+  }).join('')}</svg>`;
+}
+
+// ---------- data ----------
+let lastFetch = 0;
+async function api(path) {
+  live.classList.add('busy');
+  try { const r = await fetch(path); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { live.classList.remove('busy'); lastFetch = Date.now(); }
+}
+
+// ---------- home ----------
+let filter = 'all';
+function badges(p) {
+  const b = [];
+  if (!p.git) b.push('<span class="pill">no git</span>');
+  if (p.dirty) b.push(`<span class="pill warn" title="Uncommitted files">● ${p.dirty} uncommitted</span>`);
+  if (p.ahead) b.push(`<span class="pill info" title="Commits not pushed">↑ ${p.ahead}</span>`);
+  if (p.behind) b.push(`<span class="pill info" title="Commits to pull">↓ ${p.behind}</span>`);
+  if (p.git && p.remote && !p.upstream) b.push('<span class="pill" title="Branch has no upstream">local branch</span>');
+  if (p.git && !p.remote) b.push('<span class="pill warn">no remote</span>');
+  if (p.prs) b.push(`<span class="pill acc">${p.prs} PR${p.prs > 1 ? 's' : ''}</span>`);
+  if (p.ci?.conclusion === 'failure') b.push('<span class="pill bad">CI failing</span>');
+  else if (p.ci?.conclusion === 'success') b.push('<span class="pill ok">CI ✓</span>');
+  if (p.runs?.[0]) b.push(`<span class="pill" title="Last orchestrator run">⚙ ${esc(p.runs[0].name)} · ${rel(p.runs[0].at)}</span>`);
+  return b.join('');
+}
+const lastAt = (p) => p.recent?.[0]?.at || '';
+const needsYou = (p) => p.dirty || p.ahead || p.behind || p.prs || p.ci?.conclusion === 'failure';
+
+async function home() {
+  crumbs.innerHTML = '';
+  const data = await api('/api/projects');
+  const ps = data.projects.sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
+  const all = {};
+  const by = {};
+  for (const p of ps) for (const [k, n] of Object.entries(p.days || {})) { all[k] = (all[k] || 0) + n; (by[k] ||= []).push([p.name, n]); }
+  const week = sumDays(all, 7), year = Object.values(all).reduce((a, b) => a + b, 0);
+  let streak = 0; for (let i = all[dayKey(new Date())] ? 0 : 1; all[dayKey(new Date(Date.now() - i * DAY))]; i++) streak++;
+  const dirty = ps.reduce((a, p) => a + (p.dirty || 0), 0), prs = ps.reduce((a, p) => a + (p.prs || 0), 0);
+  const today = ps.filter((p) => lastAt(p) && Date.now() - new Date(lastAt(p)) < DAY).length;
+  const hr = new Date().getHours(), first = (data.user || '').split(' ')[0];
+  const greet = `${hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}.`;
+
+  const feed = ps.flatMap((p) => (p.recent || []).map((c) => ({ ...c, p: p.name }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 22);
+  const shown = ps.filter((p) => filter === 'all' || (filter === 'attention' ? needsYou(p) : Date.now() - new Date(lastAt(p) || 0) > 14 * DAY));
+
+  app.innerHTML = `<div class="fade-in">
+    <section class="hello">
+      <div><div class="date">${new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+        <h1>${greet}</h1>
+        <p>${ps.length} projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div>
+      <div class="stats">
+        <div class="stat"><b>${week}</b><span>commits · 7d</span></div>
+        <div class="stat"><b>${streak}</b><span>day streak</span></div>
+        <div class="stat ${dirty ? 'warn' : ''}"><b>${dirty}</b><span>uncommitted</span></div>
+        <div class="stat"><b>${prs}</b><span>open PRs</span></div>
+      </div>
+    </section>
+    <section class="panel cal"><div class="ph"><h2>Activity</h2><span class="count">all projects · all branches</span><span class="right">${year.toLocaleString()} commits in the last year</span></div>
+      ${calendar(all, 165, (k, n) => n ? `${k}: ${n} commits\n${by[k].sort((a, b) => b[1] - a[1]).map(([p, c]) => `  ${p}  ${c}`).join('\n')}` : `${k}: no commits`)}</section>
+    <div class="home-grid">
+      <section>
+        <div class="ph" style="margin-top:4px"><h2>Projects</h2><span class="count">${shown.length}</span>
+          <div class="filters" role="group">${[['all', 'All'], ['attention', 'Needs attention'], ['quiet', 'Quiet 14d+']].map(([v, l]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div class="cards">${shown.map((p) => {
+          const h = hue(p.name);
+          return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}">
+            <div class="card-top"><span class="glyph">${esc(p.name[0].toUpperCase())}</span>
+              <div style="min-width:0"><h3>${esc(p.name)}</h3><span class="branch">${p.git ? '⎇ ' + esc(p.branch) : 'not a git repo'}</span></div>
+              <span class="when">${rel(lastAt(p))}</span></div>
+            <p class="desc">${esc(p.desc) || '<span style="color:var(--muted)">No README yet.</span>'}</p>
+            ${p.git ? `<div class="spark" title="${sumDays(p.days, 30)} commits in the last 30 days">${spark(p.days, h)}</div>` : ''}
+            ${p.recent?.[0] ? `<div class="last">${esc(p.recent[0].msg)}</div>` : ''}
+            <div class="badges">${badges(p)}</div>
+            ${langBar(p.langs)}
+          </a>`;
+        }).join('') || '<div class="empty">Nothing here. Nice.</div>'}</div>
+      </section>
+      <aside class="panel feed"><div class="ph"><h2>Recent commits</h2><span class="right">all projects</span></div>
+        <ol>${feed.map((c) => `<li style="--h:${hue(c.p)}"><span class="dot"></span><div><div class="msg">${esc(c.msg)}</div>
+          <div class="meta"><a href="#/p/${encodeURIComponent(c.p)}">${esc(c.p)}</a> · ${esc(c.sha)} · ${rel(c.at)}</div></div></li>`).join('')}</ol></aside>
+    </div></div>`;
+  app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; home(); }));
+}
+
+// ---------- project ----------
+let docTab = {};
+const STATUS = { success: ['✓', 'success'], failed: ['✗', 'failed'], failure: ['✗', 'failed'], error: ['✗', 'failed'] };
+function renderMd(text, name, path, repo) {
+  text = text.replace(/^---\n[\s\S]*?\n---\n/, '');
+  const raw = window.marked ? marked.parse(text) : `<pre>${esc(text)}</pre>`;
+  const div = document.createElement('div');
+  div.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=/gi, ' data-x=');
+  const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
+  const isRel = (u) => u && !/^([a-z]+:|#|\/)/i.test(u);
+  div.querySelectorAll('img').forEach((img) => { const s = img.getAttribute('src'); if (isRel(s)) img.src = `/raw/${encodeURIComponent(name)}/${dir}${s}`; });
+  div.querySelectorAll('a').forEach((a) => {
+    const href = a.getAttribute('href');
+    if (isRel(href) && repo) a.href = `https://github.com/${repo}/blob/HEAD/${dir}${href}`;
+    if (!href?.startsWith('#')) { a.target = '_blank'; a.rel = 'noopener'; }
+  });
+  return div.innerHTML;
+}
+function trackPills(track) {
+  const a = /ahead (\d+)/.exec(track || ''), b = /behind (\d+)/.exec(track || '');
+  return (a ? `<span class="pill info">↑${a[1]}</span>` : '') + (b ? `<span class="pill info">↓${b[1]}</span>` : '') + (/gone/.test(track || '') ? '<span class="pill">upstream gone</span>' : '');
+}
+function capped(items, n, render, id) {
+  const open = expanded.has(id);
+  const list = (open ? items : items.slice(0, n)).map(render).join('');
+  return list + (items.length > n ? `<li style="border:0;padding:0"><button class="more" data-more="${id}" type="button">${open ? 'show less' : `show all ${items.length}`}</button></li>` : '');
+}
+const expanded = new Set();
+
+let cur = null;
+async function project(name, reuse) {
+  const p = reuse && cur?.name === name ? cur : (cur = await api('/api/project/' + encodeURIComponent(name)));
+  const h = hue(p.name);
+  document.documentElement.style.setProperty('--h', h);
+  crumbs.innerHTML = `<span>/</span><b>${esc(p.name)}</b>`;
+  const docs = Object.entries(p.docs || {});
+  const tab = docTab[name] && p.docs[docTab[name]] ? docTab[name] : docs[0]?.[0];
+  const orch = `cd ${JSON.stringify(p.path)} && orchestrate`;
+  const g = p.gh || { prs: [], runs: [] };
+
+  // commits grouped by day
+  let lastDay = '', commits = '';
+  for (const c of p.log || []) {
+    const d = new Date(c.at), k = dayKey(d);
+    if (k !== lastDay) {
+      lastDay = k;
+      const diff = Math.round((new Date(dayKey(new Date())) - new Date(k)) / DAY);
+      commits += `<li class="day">${diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' })}</li>`;
+    }
+    const refs = (c.refs || '').split(', ').filter(Boolean).map((r) => r.replace('HEAD -> ', '')).filter((r) => !r.startsWith('origin/HEAD')).slice(0, 3);
+    commits += `<li class="c"><span class="sha">${p.repo ? `<a href="https://github.com/${esc(p.repo)}/commit/${esc(c.sha)}" target="_blank" rel="noopener">${esc(c.sha)}</a>` : esc(c.sha)}</span>
+      <span>${esc(c.msg)}${refs.length ? `<span class="refs">${refs.map((r) => `<span class="pill ${r.startsWith('origin/') ? '' : 'acc'}">${esc(r)}</span>`).join('')}</span>` : ''}</span>
+      <span class="when">${d.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })}</span></li>`;
+  }
+
+  const runs = p.runs || [];
+  const runHtml = (r) => {
+    const ok = r.tasks.filter((t) => t.status === 'success').length;
+    return `<div class="run"><div class="run-head"><b>${esc(r.name)}</b><span class="pill">${ok}/${r.tasks.length} done</span><span class="when" title="${esc(r.at)}">${rel(r.at)}</span></div>
+      <div class="goal" title="${esc(r.goal)}">“${esc(r.goal)}”</div>
+      <ul>${r.tasks.map((t) => { const [icon, cls] = STATUS[t.status] || ['•', 'other'];
+        return `<li><span class="st ${cls}" title="${esc(t.status)}">${icon}</span><span>${esc(t.title)}${t.verdict ? ` <span class="pill ${t.verdict === 'pass' ? 'ok' : 'warn'}" title="${t.reviews} review round(s)">review: ${esc(t.verdict)}</span>` : ''}</span>
+        <span class="who">${esc([t.cli, t.model].filter(Boolean).join(' · '))}</span></li>`; }).join('')}</ul>
+      <div class="run-foot">${r.planner ? `<span class="pill">planned by ${esc(r.planner)}</span>` : ''}${r.tokens ? `<span class="pill">${(r.tokens / 1000).toFixed(0)}k tokens</span>` : ''}${r.tools.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div></div>`;
+  };
+
+  app.innerHTML = `<div class="fade-in" style="--h:${h}">
+    <header class="p-hero"><span class="glyph">${esc(p.name[0].toUpperCase())}</span>
+      <div><h1>${esc(p.name)}</h1><p>${esc(p.desc) || 'No README yet.'}</p>
+        <div class="chips">
+          ${p.git ? `<span class="pill acc">⎇ ${esc(p.branch)}</span>` : '<span class="pill">not a git repo</span>'}
+          ${p.repo ? `<a class="pill" href="https://github.com/${esc(p.repo)}" target="_blank" rel="noopener">↗ ${esc(p.repo)}</a>` : ''}
+          ${p.repo && g.prs.length ? `<a class="pill acc" href="https://github.com/${esc(p.repo)}/pulls" target="_blank" rel="noopener">${g.prs.length} open PR${g.prs.length > 1 ? 's' : ''}</a>` : ''}
+          ${p.ci ? `<a class="pill ${p.ci.conclusion === 'success' ? 'ok' : p.ci.conclusion === 'failure' ? 'bad' : 'warn'}" href="${esc(p.ci.url)}" target="_blank" rel="noopener">CI ${esc(p.ci.conclusion || '')}</a>` : ''}
+          <button class="pill" type="button" data-copy="${esc(p.path)}" data-label="path">⧉ copy path</button>
+          <button class="pill" type="button" data-copy="${esc(orch)}" data-label="orchestrate command" title="${esc(orch)}">⚙ copy “orchestrate” here</button>
+        </div></div></header>
+
+    ${p.git ? `<div class="tiles">
+      <div class="stat"><b>${p.commits.toLocaleString()}</b><span>commits</span></div>
+      <div class="stat"><b>${sumDays(p.days, 30)}</b><span>last 30 days</span></div>
+      <div class="stat"><b>${p.first ? age(p.first) : '—'}</b><span>age</span></div>
+      <div class="stat"><b>${(p.files || 0).toLocaleString()}</b><span>tracked files</span></div>
+      <div class="stat ${p.dirty ? 'warn' : ''}"><b>${p.dirty}</b><span>uncommitted</span></div>
+      <div class="stat ${p.unpushed?.length ? 'warn' : ''}"><b>${p.unpushed?.length || 0}</b><span>unpushed</span></div>
+    </div>
+    <section class="panel cal"><div class="ph"><h2>Activity</h2><span class="count">all branches</span><span class="right">last commit ${rel(p.recent?.[0]?.at)}</span></div>
+      ${calendar(p.days, h)}${p.langs?.length ? `<div style="margin-top:16px">${langBar(p.langs, true)}</div>` : ''}</section>` : ''}
+
+    <div class="p-grid">
+      <div>
+        ${docs.length ? `<section class="panel"><div class="tabs" role="tablist">${docs.map(([k]) => `<button type="button" role="tab" data-tab="${esc(k)}" class="${k === tab ? 'on' : ''}">${esc(k)}</button>`).join('')}
+          <span class="path">${esc(p.docs[tab].path)}</span></div>
+          <div class="md">${renderMd(p.docs[tab].text, p.name, p.docs[tab].path, p.repo)}</div></section>` : ''}
+        <section class="panel"><div class="ph"><h2>Orchestrator runs</h2><span class="count">${runs.length}</span>
+          <span class="right">${runs.length ? 'from .orchestrate/' : ''}</span></div>
+          ${runs.length ? `<div class="runs">${(expanded.has('runs') ? runs : runs.slice(0, 4)).map(runHtml).join('')}</div>
+            ${runs.length > 4 ? `<button class="more" data-more="runs" type="button">${expanded.has('runs') ? 'show fewer' : `show all ${runs.length} runs`}</button>` : ''}`
+            : `<div class="empty">No orchestrator runs here yet. Copy the command above and start one.</div>`}</section>
+        ${p.git ? `<section class="panel"><div class="ph"><h2>Commits</h2><span class="count">latest ${p.log.length}</span></div><ul class="commits">${commits}</ul></section>` : ''}
+      </div>
+      <aside>
+        ${p.git ? `
+        <section class="panel"><div class="ph"><h2>Working tree</h2><span class="count">${p.changes.length}</span>${p.changes.length ? '' : '<span class="right" style="color:var(--ok)">clean</span>'}</div>
+          ${p.changes.length ? `<ul class="list">${capped(p.changes, 10, (c) => { const k = c.code.trim()[0] || 'M'; return `<li><span class="code ${k === '?' ? 'Q' : esc(k)}">${esc(c.code.trim())}</span><span class="grow mono" title="${esc(c.path)}">${esc(c.path)}</span></li>`; }, 'changes')}</ul>` : '<div class="empty" style="padding:0">Nothing uncommitted.</div>'}</section>
+        ${p.unpushed.length ? `<section class="panel"><div class="ph"><h2>Not pushed</h2><span class="count">${p.unpushed.length}</span></div>
+          <ul class="list">${capped(p.unpushed, 6, (c) => `<li><span class="mono" style="color:var(--acc)">${esc(c.sha)}</span><span class="grow">${esc(c.msg)}</span><span class="when">${rel(c.at)}</span></li>`, 'unpushed')}</ul></section>` : ''}
+        ${p.repo ? `<section class="panel"><div class="ph"><h2>Pull requests</h2><span class="count">${g.prs.length}</span></div>
+          ${g.prs.length ? `<ul class="list">${g.prs.map((r) => `<li><span class="mono" style="color:var(--acc)">#${r.number}</span><a class="grow" href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.title)}">${esc(r.title)}</a>${r.isDraft ? '<span class="pill">draft</span>' : ''}<span class="when">${rel(r.updatedAt)}</span></li>`).join('')}</ul>` : '<div class="empty" style="padding:0">No open pull requests.</div>'}</section>
+        <section class="panel"><div class="ph"><h2>CI</h2><span class="count">${g.runs.length}</span></div>
+          ${g.runs.length ? `<ul class="list">${g.runs.map((r) => { const c = r.conclusion || r.status; const [icon, cls] = STATUS[c] || ['●', 'other'];
+            return `<li><span class="st ${cls}" style="font-family:var(--mono)">${icon}</span><a class="grow" href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.displayTitle)}">${esc(r.workflowName)} <span style="color:var(--muted)">· ${esc(r.headBranch)}</span></a><span class="when">${rel(r.createdAt)}</span></li>`; }).join('')}</ul>` : '<div class="empty" style="padding:0">No workflow runs.</div>'}</section>` : ''}
+        <section class="panel"><div class="ph"><h2>Branches</h2><span class="count">${p.branches.length}</span></div>
+          <ul class="list">${capped(p.branches, 8, (b) => `<li><span class="grow mono" title="${esc(b.msg)}" style="${b.name === p.branch ? 'color:var(--acc)' : ''}">${b.name === p.branch ? '● ' : ''}${esc(b.name)}</span>${trackPills(b.track)}${b.upstream ? '' : '<span class="pill">local</span>'}<span class="when">${rel(b.at)}</span></li>`, 'branches')}</ul></section>
+        ${p.worktrees.length ? `<section class="panel"><div class="ph"><h2>Worktrees</h2><span class="count">${p.worktrees.length}</span></div>
+          <ul class="list">${p.worktrees.map((w) => `<li><span class="grow mono" title="${esc(w.path)}">${esc(w.path.replace(/^\/Users\/[^/]+/, '~'))}</span><span class="pill">${esc(w.branch || 'detached')}</span></li>`).join('')}</ul></section>` : ''}
+        ${p.stashes.length ? `<section class="panel"><div class="ph"><h2>Stashes</h2><span class="count">${p.stashes.length}</span></div>
+          <ul class="list">${p.stashes.map((s) => { const [ref, msg] = s.split('\x1f'); return `<li><span class="mono" style="color:var(--muted)">${esc(ref)}</span><span class="grow">${esc(msg)}</span></li>`; }).join('')}</ul></section>` : ''}
+        ` : ''}
+      </aside>
+    </div></div>`;
+
+  app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { docTab[name] = b.dataset.tab; project(name, true); }));
+  app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
+  app.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy, b.dataset.label)));
+}
+
+// ---------- router ----------
+async function route(keepScroll) {
+  const m = location.hash.match(/^#\/p\/(.+)$/);
+  const y = scrollY;
+  if (!keepScroll) expanded.clear();
+  try {
+    if (m) await project(decodeURIComponent(m[1]));
+    else { document.documentElement.style.removeProperty('--h'); await home(); }
+  } catch (e) {
+    app.innerHTML = `<div class="empty">Couldn't read that: ${esc(e.message)}. Is <code>python3 serve.py</code> still running?</div>`;
+  }
+  if (keepScroll) scrollTo(0, y); else scrollTo(0, 0);
+}
+addEventListener('hashchange', () => route(false));
+document.getElementById('refresh').addEventListener('click', () => route(true));
+addEventListener('keydown', (e) => { if (e.key === 'r' && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) route(true); });
+addEventListener('focus', () => { if (Date.now() - lastFetch > 30000) route(true); });
+route(false);

@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Workspace: a live, local dashboard of every project next to this folder.
+
+    python3 serve.py            # → http://localhost:4747
+
+Reads only: git, the orchestrator's .orchestrate/ runs, STATUS/README files and `gh` (PRs, CI).
+Binds to 127.0.0.1 and rejects foreign Host headers, so no other site or machine can read it.
+"""
+import json
+import os
+import re
+import subprocess
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+PORT = int(os.environ.get("PORT", 4747))
+LANGS = {
+    ".py": "Python", ".ts": "TypeScript", ".tsx": "TypeScript", ".js": "JavaScript", ".mjs": "JavaScript", ".jsx": "JavaScript",
+    ".gd": "GDScript", ".gdshader": "Shader", ".astro": "Astro", ".html": "HTML", ".css": "CSS", ".scss": "CSS", ".sh": "Shell",
+    ".tex": "TeX", ".ipynb": "Jupyter", ".java": "Java", ".c": "C", ".h": "C", ".cpp": "C++", ".go": "Go", ".rs": "Rust",
+    ".swift": "Swift", ".kt": "Kotlin", ".sql": "SQL", ".vue": "Vue", ".svelte": "Svelte", ".lua": "Lua", ".rb": "Ruby",
+}
+IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
+
+
+def sh(cwd, *args, timeout=15):
+    try:
+        return subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def git(p, *args):
+    return sh(p, "git", *args)
+
+
+_cache = {}
+
+
+def cached(key, ttl, fn):
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    val = fn()
+    _cache[key] = (time.time(), val)
+    return val
+
+
+def projects():
+    return sorted((d for d in ROOT.iterdir() if d.is_dir() and not d.name.startswith(".")), key=lambda d: d.name.lower())
+
+
+def read(p, limit=200_000):
+    try:
+        return p.read_text(errors="replace")[:limit]
+    except OSError:
+        return ""
+
+
+def first_paragraph(md):
+    md = re.sub(r"\A---\n.*?\n---\n", "", md, flags=re.S)  # front matter
+    md = re.sub(r"<!--.*?-->", "", md, flags=re.S)
+    for block in re.split(r"\n\s*\n", md):
+        b = block.strip()
+        if not b or b.startswith(("#", "!", "[!", "<", "|", "```", "---", ">")):
+            continue
+        text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", " ".join(b.split()))
+        return re.sub(r"[*_`]", "", text)[:260]
+    return ""
+
+
+def describe(p):
+    for f in [p / n for n in ("README.md", "PRODUCT.md", "CLAUDE.md")] + sorted(p.glob("*/README.md")):
+        d = first_paragraph(read(f, 20_000))
+        if d:
+            return d
+    return ""
+
+
+def repo_of(url):
+    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", url.strip())
+    return m.group(1) if m else None
+
+
+def gh(repo):
+    def fetch():
+        prs = sh(ROOT, "gh", "pr", "list", "-R", repo, "--limit", "20", "--json", "number,title,isDraft,headRefName,updatedAt,url,reviewDecision", timeout=12)
+        runs = sh(ROOT, "gh", "run", "list", "-R", repo, "-L", "8", "--json", "status,conclusion,workflowName,headBranch,createdAt,url,displayTitle", timeout=12)
+        try:
+            return {"prs": json.loads(prs or "[]"), "runs": json.loads(runs or "[]")}
+        except ValueError:
+            return {"prs": [], "runs": []}
+    return cached("gh:" + repo, 300, fetch)
+
+
+def languages(p):
+    sizes = Counter()
+    for f in git(p, "ls-files", "-z").split("\0"):
+        lang = LANGS.get(os.path.splitext(f)[1].lower())
+        if lang:
+            try:
+                sizes[lang] += (p / f).stat().st_size
+            except OSError:
+                pass
+    total = sum(sizes.values()) or 1
+    return [{"name": k, "pct": round(v * 100 / total, 1)} for k, v in sizes.most_common(6)]
+
+
+def runs(p, limit):
+    """The orchestrator's runs: .orchestrate/<YYYYMMDD-HHMMSS>/{plan,results,spent,*.reviewN}.json"""
+    base = p / ".orchestrate"
+    if not base.is_dir():
+        return []
+    out = []
+    for d in sorted((d for d in base.iterdir() if d.is_dir() and re.match(r"\d{8}-\d{6}$", d.name)), reverse=True)[:limit]:
+        def load(name):
+            try:
+                return json.loads((d / name).read_text())
+            except (OSError, ValueError):
+                return {}
+        plan, results, spent = load("plan.json"), load("results.json"), load("spent.json")
+        tasks = []
+        for t in plan.get("tasks", []):
+            r = results.get(t.get("id"), {})
+            reviews = sorted(d.glob(f"{t.get('id')}.review*.json"))
+            verdict = ""
+            if reviews:
+                try:
+                    verdict = json.loads(reviews[-1].read_text()).get("verdict", "")
+                except (OSError, ValueError):
+                    pass
+            tasks.append({"id": t.get("id"), "title": t.get("title", t.get("id")), "skill": t.get("skill"), "complexity": t.get("complexity"),
+                          "status": r.get("status", "pending" if not results else "not run"), "cli": r.get("cli"), "model": r.get("model"),
+                          "verdict": verdict, "reviews": len(reviews)})
+        tokens = sum(v.get("input", 0) + v.get("cached", 0) + v.get("output", 0) for v in spent.get("tokens", {}).values())
+        out.append({"id": d.name, "at": datetime.strptime(d.name, "%Y%m%d-%H%M%S").isoformat(), "name": plan.get("name") or "Untitled run",
+                    "goal": plan.get("goal", ""), "planner": plan.get("planner"), "tasks": tasks, "tokens": tokens,
+                    "tools": sorted(spent.get("tokens", {}).keys())})
+    return out
+
+
+def summary(p):
+    s = {"name": p.name, "path": str(p), "desc": describe(p), "git": (p / ".git").exists()}
+    if not s["git"]:
+        return s
+    remote = git(p, "remote", "get-url", "origin").strip()
+    status = git(p, "status", "--porcelain=v1", "--branch").splitlines()
+    head = status[0] if status else ""
+    ahead = re.search(r"ahead (\d+)", head)
+    behind = re.search(r"behind (\d+)", head)
+    log = [line.split("\x1f") for line in git(p, "log", "--all", "-n", "6", "--format=%h\x1f%s\x1f%aI\x1f%an").splitlines()]
+    s.update(
+        branch=git(p, "branch", "--show-current").strip() or "detached",
+        remote=remote, repo=repo_of(remote),
+        days=dict(Counter(git(p, "log", "--all", "--since=1.year", "--format=%ad", "--date=short").split())),
+        commits=int(git(p, "rev-list", "--all", "--count").strip() or 0),
+        first=git(p, "log", "--all", "--reverse", "--format=%aI").split("\n", 1)[0],
+        recent=[{"sha": c[0], "msg": c[1], "at": c[2], "author": c[3]} for c in log if len(c) == 4],
+        dirty=max(0, len(status) - 1), ahead=int(ahead.group(1)) if ahead else 0, behind=int(behind.group(1)) if behind else 0,
+        upstream="..." in head,
+        langs=languages(p),
+        runs=runs(p, 1),
+        has_status=any((p / f).exists() for f in ("docs/STATUS.md", "STATUS.md")),
+    )
+    if s["repo"]:
+        g = gh(s["repo"])
+        s["prs"] = len(g["prs"])
+        s["ci"] = next(({"conclusion": r.get("conclusion") or r.get("status"), "name": r.get("workflowName"), "url": r.get("url")} for r in g["runs"]), None)
+    return s
+
+
+def detail(p):
+    s = summary(p)
+    docs = {}
+    for label, names in (("Status", ("docs/STATUS.md", "STATUS.md")), ("README", ("README.md",)), ("Product", ("PRODUCT.md",)), ("Design", ("DESIGN.md",))):
+        for n in names:
+            if (p / n).exists():
+                docs[label] = {"path": n, "text": read(p / n)}
+                break
+    s["docs"] = docs
+    if not s["git"]:
+        return s
+    fmt = "%(refname:short)\x1f%(committerdate:iso-strict)\x1f%(upstream:short)\x1f%(upstream:track)\x1f%(contents:subject)"
+    s["branches"] = [dict(zip(("name", "at", "upstream", "track", "msg"), b.split("\x1f")))
+                     for b in git(p, "for-each-ref", "refs/heads", "--sort=-committerdate", f"--format={fmt}").splitlines()]
+    s["changes"] = [{"code": line[:2], "path": line[3:]} for line in git(p, "status", "--porcelain=v1").splitlines()][:300]
+    s["stashes"] = git(p, "stash", "list", "--format=%gd\x1f%s").splitlines()
+    wt, cur = [], {}
+    for line in git(p, "worktree", "list", "--porcelain").splitlines() + [""]:
+        if not line:
+            if cur:
+                wt.append(cur)
+            cur = {}
+        elif line.startswith("worktree "):
+            cur["path"] = line[9:]
+        elif line.startswith("branch "):
+            cur["branch"] = line[7:].removeprefix("refs/heads/")
+    s["worktrees"] = wt[1:]  # the first is the project itself
+    s["unpushed"] = [dict(zip(("sha", "msg", "at"), c.split("\x1f"))) for c in git(p, "log", "--branches", "--not", "--remotes", "-n", "30", "--format=%h\x1f%s\x1f%aI").splitlines()]
+    s["log"] = [dict(zip(("sha", "msg", "at", "author", "refs"), c.split("\x1f")))
+                for c in git(p, "log", "--all", "-n", "60", "--format=%h\x1f%s\x1f%aI\x1f%an\x1f%D").splitlines()]
+    s["files"] = len(git(p, "ls-files").splitlines())
+    s["runs"] = runs(p, 20)
+    if s.get("repo"):
+        s["gh"] = gh(s["repo"])
+    return s
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=str(HERE / "web"), **k)
+
+    def do_GET(self):
+        if self.headers.get("Host", "").rsplit(":", 1)[0] not in ("localhost", "127.0.0.1"):
+            return self.send_error(403)
+        path = unquote(urlparse(self.path).path)
+        names = {d.name for d in projects()}
+        if path == "/api/projects":
+            with ThreadPoolExecutor(8) as pool:
+                return self.json({"root": str(ROOT), "user": git(ROOT / "workspace", "config", "user.name").strip(),
+                                  "projects": list(pool.map(summary, projects()))})
+        if path.startswith("/api/project/"):
+            name = path.split("/", 3)[3]
+            return self.json(detail(ROOT / name)) if name in names else self.send_error(404)
+        if path.startswith("/raw/"):  # images referenced by READMEs
+            name, _, rel = path[5:].partition("/")
+            if name in names:
+                f = (ROOT / name / rel).resolve()
+                if f.is_relative_to(ROOT / name) and f.suffix.lower() in IMAGES and f.is_file():
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/svg+xml" if f.suffix == ".svg" else "image/" + f.suffix[1:].replace("jpg", "jpeg"))
+                    self.end_headers()
+                    return self.wfile.write(f.read_bytes())
+            return self.send_error(404)
+        return super().do_GET()
+
+    def json(self, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+if __name__ == "__main__":
+    print(f"Workspace → http://localhost:{PORT}  (reading {ROOT})")
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
