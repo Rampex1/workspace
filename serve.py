@@ -29,6 +29,7 @@ LANGS = {
     ".swift": "Swift", ".kt": "Kotlin", ".sql": "SQL", ".vue": "Vue", ".svelte": "Svelte", ".lua": "Lua", ".rb": "Ruby",
 }
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
+SESSION_NAMES = {"faceless-yt": "Youtube"}  # project folder → existing Rex session label, where they differ
 TOOLS = {"claude": ("Claude", "claude"), "codex": ("Codex", "codex"), "orchestrate": ("Orchestrator", "orchestrate")}  # tool → (tab name, command)
 
 
@@ -225,7 +226,7 @@ def rex(*args):
 def launch(p, tool):
     """New tab running TOOL in the Rex session named after the project (created if missing), then show it."""
     tab, cmd = TOOLS[tool]
-    session = next((s for s in json.loads(rex("ls", "--json"))["sessions"] if s.get("label", "").lower() == p.name.lower()), None)
+    session = next((s for s in json.loads(rex("ls", "--json"))["sessions"] if s.get("label", "").lower() == SESSION_NAMES.get(p.name, p.name).lower()), None)
     if session:
         sid, label = session["session_id"], session["label"]
         block = json.loads(rex("window", "new", tab, "-s", sid, "-c", str(p), "--json"))["block_ids"][0]
