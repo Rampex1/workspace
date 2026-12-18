@@ -348,7 +348,7 @@ html.app[data-theme="tokyo-night"] {
   --acc-l: 0.74; --acc-c: 0.25; --heat-h: 200;
   --heat-1: #10304a; --heat-2: #0b6688; --heat-3: #0aa3c4; --heat-4: #3fd2e6;
   --led: linear-gradient(90deg, #ff2e4d, #ff8a00, #ffe600, #39ff88, #00e5ff, #6a5cff, #ff2bd6, #ff2e4d);
-  --glow: 0 0 8px -2px color-mix(in oklab, var(--acc) 45%, transparent), 0 0 26px -8px color-mix(in oklab, var(--acc) 28%, transparent), inset 0 0 16px -10px color-mix(in oklab, var(--acc) 60%, transparent);
+  --glow: 0 0 8px -2px color-mix(in oklab, var(--acc) 38%, transparent), 0 0 26px -8px color-mix(in oklab, var(--acc) 23%, transparent), inset 0 0 16px -10px color-mix(in oklab, var(--acc) 50%, transparent);
   background: var(--bg);
 }
 html.app[data-theme="tokyo-night"] body { background: var(--bg); }
@@ -358,15 +358,15 @@ html.app[data-theme="tokyo-night"] .bar::after { content: ""; position: absolute
 /* the rainbow strip: gradient edge, its blurred halo behind, and an opaque fill over the halo */
 html.app[data-theme="tokyo-night"] .hello + .cal { position: relative; isolation: isolate; border: 2px solid transparent;
   background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--led) border-box; }
-html.app[data-theme="tokyo-night"] .hello + .cal::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; background: var(--led); filter: blur(14px); opacity: .28; z-index: -1; }
+html.app[data-theme="tokyo-night"] .hello + .cal::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; background: var(--led); filter: blur(14px); opacity: .23; z-index: -1; }
 html.app[data-theme="tokyo-night"] .hello + .cal::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: var(--panel); z-index: -1; }
 html.app[data-theme="tokyo-night"] .cal rect.top { filter: drop-shadow(0 0 3px color-mix(in oklab, var(--heat-4) 60%, transparent)); }
 /* single-colour LEDs in the project's colour */
 html.app[data-theme="tokyo-night"] :is(.card, .sessions, .tiles + .cal) { border: 2px solid var(--acc); background: #08080c; box-shadow: var(--glow); }
 html.app[data-theme="tokyo-night"] .card::before { display: none; }
 html.app[data-theme="tokyo-night"] .card:hover { transform: none; background: #08080c;
-  box-shadow: 0 0 12px 0 color-mix(in oklab, var(--acc) 55%, transparent), 0 0 36px -6px color-mix(in oklab, var(--acc) 35%, transparent), inset 0 0 20px -10px color-mix(in oklab, var(--acc) 70%, transparent); }
-html.app[data-theme="tokyo-night"] .sessions:focus-within { box-shadow: 0 0 12px 0 color-mix(in oklab, var(--acc) 50%, transparent), 0 0 40px -8px color-mix(in oklab, var(--acc) 32%, transparent), inset 0 0 20px -10px color-mix(in oklab, var(--acc) 70%, transparent); }
+  box-shadow: 0 0 12px 0 color-mix(in oklab, var(--acc) 47%, transparent), 0 0 36px -6px color-mix(in oklab, var(--acc) 30%, transparent), inset 0 0 20px -10px color-mix(in oklab, var(--acc) 60%, transparent); }
+html.app[data-theme="tokyo-night"] .sessions:focus-within { box-shadow: 0 0 12px 0 color-mix(in oklab, var(--acc) 42%, transparent), 0 0 40px -8px color-mix(in oklab, var(--acc) 27%, transparent), inset 0 0 20px -10px color-mix(in oklab, var(--acc) 60%, transparent); }
 html.app[data-theme="tokyo-night"] .term-slot { background: #000; }
 html.app[data-theme="tokyo-night"] .feed .day { background: #08080c; }
 html.app[data-theme="tokyo-night"] .feed .node b { box-shadow: 0 0 0 3px #08080c, 0 0 8px var(--acc); }
@@ -374,7 +374,7 @@ html.app[data-theme="tokyo-night"] .feed .node .glyph { box-shadow: 0 0 0 3px #0
 /* recent commits: its border runs the projects' gradient, top to bottom, so it glows with the cards */
 html.app[data-theme="tokyo-night"] .feed { border: 2px solid transparent; background: linear-gradient(#08080c, #08080c) padding-box,
   linear-gradient(180deg, oklch(0.8 0.2 175), oklch(0.74 0.22 260), oklch(0.74 0.25 345)) border-box;
-  box-shadow: 0 -10px 30px -14px oklch(0.8 0.2 175 / .38), 0 0 30px -10px oklch(0.74 0.22 260 / .3), 0 10px 30px -14px oklch(0.74 0.25 345 / .38); }
+  box-shadow: 0 -10px 30px -14px oklch(0.8 0.2 175 / .32), 0 0 30px -10px oklch(0.74 0.22 260 / .25), 0 10px 30px -14px oklch(0.74 0.25 345 / .32); }
 html.app[data-theme="tokyo-night"] .hello h1 em { font-style: italic; color: #c9a3ff; text-shadow: 0 0 18px rgb(177 120 255 / .35); }
 html.app[data-theme="tokyo-night"] .avatar { background: conic-gradient(from 200deg, #00e5ff, #6a5cff, #b178ff, #00e5ff); box-shadow: 0 0 16px rgb(106 92 255 / .3); }
 html.app[data-theme="tokyo-night"] .hello .stat.warn b { color: var(--ink); } /* the icon carries the colour here */
