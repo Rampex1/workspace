@@ -59,6 +59,7 @@ const ICONS = {
   shrink: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>',
   play: '<path d="M6 4l14 8-14 8z"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  link: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
@@ -268,7 +269,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}" data-p="${esc(p.name)}">
             <div class="card-top">${glyph(p)}
               <div style="min-width:0"><h3>${esc(pretty(p.name))}</h3><span class="branch">${p.git ? '⎇ ' + esc(p.branch) : 'not a git repo'}</span></div>
-              <span class="when">${rel(lastAt(p))}</span>${pinButton(p.name)}</div>
+              <span class="when">${rel(lastAt(p))}</span>${filter === 'resources' && p.site ? `<button type="button" class="site-btn" data-site="${esc(p.site)}" title="Open the website" aria-label="Open the ${esc(pretty(p.name))} website">${icon('link')}</button>` : ''}${pinButton(p.name)}</div>
             <p class="desc">${esc(p.desc) || '<span style="color:var(--muted)">No README yet.</span>'}</p>
             ${p.git ? `<div class="spark" title="${sumDays(p.days, 30)} commits in the last 30 days">${spark(p.days, 'var(--h)')}</div>` : ''}
             ${p.recent?.[0] ? `<div class="last">${esc(p.recent[0].msg)}</div>` : ''}
@@ -898,6 +899,8 @@ function stepPin(d) {
   location.hash = n ? '#/p/' + encodeURIComponent(n) : '#/';
 }
 addEventListener('click', (e) => {
+  const site = e.target.closest('.site-btn');
+  if (site) { e.preventDefault(); e.stopPropagation(); window.open(site.dataset.site, '_blank', 'noopener'); return; } // a resource's website, straight from its card
   const pin = e.target.closest('.pin-btn'), un = e.target.closest('.unpin');
   if (!pin && !un) return;
   e.preventDefault(); e.stopPropagation(); // the pin sits inside a card link
