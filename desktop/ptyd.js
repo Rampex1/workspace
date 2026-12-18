@@ -46,12 +46,19 @@ const ops = {
   spawn({ project, tool, cwd, cmd, env }) {
     const key = crypto.randomUUID(); // ids restart with the keeper; this one never repeats
     const proc = pty.spawn(process.env.SHELL || '/bin/zsh', ['-l'], { name: 'xterm-256color', cwd, cols: 100, rows: 30, env: { ...env, WORKSPACE_SESSION: key } });
-    const s = { id: nextId++, key, bell: false, project, tool, proc, buf: '', exited: false, state: AGENTS.has(tool) ? 'starting' : null, lastOut: 0, lastIn: 0 };
+    const s = { id: nextId++, key, bell: false, project, tool, proc, buf: '', exited: false, state: AGENTS.has(tool) ? 'starting' : null, lastOut: 0, lastIn: 0, busySince: 0 };
     proc.onData((d) => {
       s.buf = (s.buf + d).slice(-MAX_BUF);
       emit({ ev: 'data', id: s.id, d });
-      // Output right after a keystroke is only the echo of your typing; anything else means the agent is busy.
-      if (s.state && Date.now() - s.lastIn > 400) { s.lastOut = Date.now(); setState(s, 'working'); }
+      // Output right after a keystroke or resize is only an echo or a redraw (switching tabs resizes, and the agent
+      // repaints). Busy means output that keeps coming for over 1.5 s, as an agent's spinner does: a short burst
+      // is a repaint, and must not ding "waiting for you" 5 s later.
+      const now = Date.now();
+      if (s.state && now - s.lastIn > 400) {
+        if (now - s.lastOut > 1000) s.busySince = now; // a new burst
+        s.lastOut = now;
+        if (now - s.busySince > 1500) setState(s, 'working');
+      }
     });
     proc.onExit(() => { s.exited = true; forget(s); setState(s, null); emit({ ev: 'exit', id: s.id }); });
     if (cmd) proc.write(cmd + '\r'); // typed into the shell, so the session outlives the tool
@@ -60,7 +67,7 @@ const ops = {
   },
   list: () => [...sessions.values()].map(pub),
   write({ id, data }) { const s = sessions.get(id); if (s && !s.exited) { s.lastIn = Date.now(); s.proc.write(data); } },
-  resize({ id, cols, rows }) { const s = sessions.get(id); if (s && !s.exited && cols > 0 && rows > 0) s.proc.resize(cols, rows); },
+  resize({ id, cols, rows }) { const s = sessions.get(id); if (s && !s.exited && cols > 0 && rows > 0) { s.lastIn = Date.now(); s.proc.resize(cols, rows); } },
   kill({ id }) { const s = sessions.get(id); if (!s) return; forget(s); if (!s.exited) s.proc.kill(); sessions.delete(id); },
   name({ id, name, title }) {
     const s = sessions.get(id);
