@@ -20,7 +20,7 @@ Read-only and local-only: the server binds to 127.0.0.1 and refuses requests fro
 cd desktop && npm install && npm start
 ```
 
-To open it from Spotlight or the Dock, make a launcher once (for its icon, copy an `.icns` made from `desktop/icon.png` over `Contents/Resources/applet.icns`):
+To open it from Spotlight or the Dock, make a launcher once, then run `sh desktop/brand.sh` to give it the app's icon (it does that again after every `npm install`):
 
 ```sh
 osacompile -o ~/Applications/Workspace.app -e 'do shell script "/bin/zsh -lc \"cd ~/Documents/GitHub/workspace/desktop && nohup npm start >/dev/null 2>&1 &\""'
