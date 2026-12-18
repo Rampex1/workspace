@@ -40,6 +40,7 @@ const ICONS = {
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
   upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   expand: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
   shrink: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>',
   play: '<path d="M6 4l14 8-14 8z"/>',
@@ -615,10 +616,17 @@ async function mountSessions(project, focus) {
     [...all].sort((a, b) => (with_(b.name) > 0) - (with_(a.name) > 0)).map((x) => `<option value="${esc(x.name)}"${x.name === project ? ' selected' : ''}>${esc(pretty(x.name))}${with_(x.name) && x.name !== project ? ` · ${with_(x.name)} running` : ''}</option>`).join('')}</select></label>`;
   box.innerHTML = `<div class="ph"><h2>${fullSessions ? switcher : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
     const [label, hh] = TOOL_NAMES[s.tool]; n[s.tool] = (n[s.tool] || 0) + 1;
-    return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}"><i></i>${label}${n[s.tool] > 1 ? ' ' + n[s.tool] : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
-  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div><button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
+    s.name = label + (n[s.tool] > 1 ? ' ' + n[s.tool] : '');
+    return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}"><i></i>${s.name}${s.bell ? icon('bell') : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
+  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
   box.querySelector('.full-btn').addEventListener('click', () => toggleFull());
   box.querySelector('.stab-add').addEventListener('click', () => newSession(project, 'shell'));
+  box.querySelector('.bell-btn')?.addEventListener('click', async () => { // phone notifications for this session (the Telegram Stop hook)
+    const s = cur, on = !s.bell, r = await desk.bell(s.id, on, `${pretty(project)} · ${s.name}`).catch(() => null);
+    if (r?.bell === undefined) return toast('Close every session once (or restart) so the bell can start working.');
+    s.bell = r.bell; toast(on ? `Your phone will hear when ${pretty(project)} · ${s.name} finishes.` : 'Phone notifications off for this session.');
+    mountSessions(project, true);
+  });
   box.querySelector('.proj-switch select')?.addEventListener('change', (e) => { mountSessions(e.target.value, true); location.hash = '#/p/' + encodeURIComponent(e.target.value); }); // its sessions now, the page when it loads
   if (!cur) {
     box.querySelector('.term-slot').innerHTML = `<div class="sess-empty"><p>No sessions in ${esc(pretty(project))} yet.</p><div class="launch">${Object.entries(TOOL_NAMES).map(([t, [l, hh]]) =>

@@ -437,6 +437,12 @@ html.app[data-theme="tokyo-night"] .tiles .stat.warn b { color: var(--ink); } /*
 /* sessions, full screen: the panel fills the window, a slow LED rim around it, the project's name as its title */
 .full-btn { margin-left: auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line2); background: none; color: var(--muted); cursor: pointer; }
 .full-btn:hover { color: var(--ink); border-color: var(--acc); }
+.bell-btn { margin-left: auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line2); background: none; color: var(--muted); cursor: pointer; }
+.bell-btn + .full-btn { margin-left: 0; }
+.bell-btn:hover { color: var(--ink); border-color: var(--acc); }
+.bell-btn[aria-pressed="true"] { color: var(--acc); border-color: var(--acc); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 35%, transparent); }
+.bell-btn .ic { width: 15px; height: 15px; }
+.stab .ic { width: 11px; height: 11px; margin-left: 5px; color: var(--acc); vertical-align: -1px; }
 .full-btn .ic { width: 15px; height: 15px; }
 html.sess-full { overflow: hidden; }
 html.sess-full .fade-in { transform: none; animation: none; } /* a transformed parent would trap the fixed panel inside it */

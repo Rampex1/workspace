@@ -111,6 +111,7 @@ ipcMain.handle('pty:spawn', (e, project, tool, opts = {}) => {
     return s;
   });
 });
+ipcMain.handle('pty:bell', (e, id, on, title) => (ours(e) ? call('bell', { id, on: !!on, title: String(title).slice(0, 80) }) : null));
 ipcMain.on('win:full', (e, on) => { if (ours(e)) win?.setFullScreen(!!on); });
 ipcMain.handle('pty:list', async (e) => {
   if (!ours(e)) return [];
