@@ -20,6 +20,7 @@ import time
 from collections import Counter
 import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -304,6 +305,26 @@ def listing():
     return {"root": str(ROOT), "projects": ps}
 
 
+_cache = {"at": 0.0, "data": None, "busy": False}
+_lock = threading.Lock()
+
+
+def cached_listing(fresh=False):
+    """The last listing, at once, rebuilt behind when older than 10 s: git and gh over every repo take seconds,
+    and the page shouldn't wait for them. fresh=True (the refresh button) waits for a new one."""
+    def rebuild():
+        data = listing()
+        with _lock:
+            _cache.update(at=time.time(), data=data, busy=False)
+        return data
+    with _lock:
+        data = _cache["data"]
+        if data is not None and not fresh and time.time() - _cache["at"] > 10 and not _cache["busy"]:
+            _cache["busy"] = True
+            threading.Thread(target=rebuild, daemon=True).start()
+    return data if data is not None and not fresh else rebuild()
+
+
 def export(out):
     """Read-only snapshot for GitHub Pages: the page plus the data of every public GitHub repo. Private repos,
     and any repo whose visibility gh can't confirm, are left out. Home-folder paths become ~."""
@@ -399,7 +420,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = unquote(urlparse(self.path).path)
         names = {d.name for d in projects()}
         if path == "/api/projects":
-            return self.json(listing())
+            return self.json(cached_listing(fresh="fresh" in urlparse(self.path).query))
         if path.startswith("/api/project/"):
             name = path.split("/", 3)[3]
             return self.json(detail(ROOT / name)) if name in names else self.send_error(404)
@@ -433,4 +454,5 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--publish"]:
         sys.exit(publish())
     print(f"Workspace → http://localhost:{PORT}  (reading {ROOT})")
+    threading.Thread(target=cached_listing, daemon=True).start()  # warm the cache before the page asks
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

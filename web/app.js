@@ -109,12 +109,26 @@ function spark(days, h) {
 
 // ---------- data ----------
 let lastFetch = 0;
-async function api(path) {
+async function api(path, fresh) {
   await ready;
   live.classList.add('busy');
-  try { const r = await fetch(base + path + (owner ? '' : '?t=' + Date.now())); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  try { const r = await fetch(base + path + (owner ? (fresh ? '?fresh=1' : '') : '?t=' + Date.now())); if (!r.ok) throw new Error(r.status); return await r.json(); }
   finally { live.classList.remove('busy'); lastFetch = Date.now(); }
 }
+// Instant pages: answer from the last data at once, fetch behind, and call onNew if it changed.
+const cache = new Map();
+async function cached(path, onNew) {
+  const hit = cache.get(path);
+  const next = api(path).then((d) => {
+    const changed = JSON.stringify(cache.get(path)) !== JSON.stringify(d);
+    cache.set(path, d);
+    if (hit && changed) onNew?.(d);
+    return d;
+  });
+  if (hit) next.catch(() => {}); // a failed background refresh keeps the page as it is
+  return hit || next;
+}
+const onHome = () => !location.hash.startsWith('#/p/');
 
 // ---------- home ----------
 let filter = 'projects', onlyAttention = false; // folder tab, plus a "needs attention" toggle within it
@@ -139,12 +153,14 @@ function badges(p) {
 const lastAt = (p) => p.recent?.[0]?.at || '';
 const needsYou = (p) => p.group !== 'archive' && (p.dirty || p.ahead || p.behind || p.prs || p.ci?.conclusion === 'failure');
 
-async function home() {
+async function home(refetch = true, partial = false) { // tab clicks: data in hand, projects column only
   crumbs.innerHTML = '';
   document.title = 'Workspace';
-  const data = await api('api/projects');
+  const data = refetch ? await cached('api/projects', () => onHome() && home(false)) : cache.get('api/projects');
   if (!owner) live.title = 'A snapshot of the public repos';
   projectList = data.projects;
+  // warm every project page once, so opening one is instant too
+  if (!home.warmed) { home.warmed = true; setTimeout(() => data.projects.forEach((p) => cached('api/project/' + encodeURIComponent(p.name)).catch(() => {})), 300); }
   const ps = data.projects.sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
   const all = {};
   const by = {};
@@ -166,7 +182,7 @@ async function home() {
   if (!waiting.length) onlyAttention = false;
   const shown = onlyAttention ? waiting : inFolder;
 
-  app.innerHTML = `<div class="fade-in">
+  const markup = `<div class="fade-in">
     <section class="hello">
       <div class="me">${avatar}<div><div class="date">${new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <h1>${greet}</h1>
@@ -203,8 +219,12 @@ async function home() {
         <ol>${feed.map((c) => `<li style="--h:${hue(c.p)}"><span class="dot"></span><div><div class="msg">${esc(c.msg)}</div>
           <div class="meta"><a href="#/p/${encodeURIComponent(c.p)}">${esc(pretty(c.p))}</a> · ${esc(c.sha)} · ${rel(c.at)}</div></div></li>`).join('')}</ol></aside>
     </div></div>`;
-  app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; home(); }));
-  app.querySelectorAll('.attn').forEach((b) => b.addEventListener('click', () => { onlyAttention = !onlyAttention; home(); }));
+  // A tab click swaps only the projects column; the header, activity and feed stay as they are.
+  const column = app.querySelector?.('.home-grid > section');
+  if (partial && column) { const t = document.createElement('template'); t.innerHTML = markup; column.replaceWith(t.content.querySelector('.home-grid > section')); }
+  else app.innerHTML = markup;
+  app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; home(false, true); }));
+  app.querySelectorAll('.attn').forEach((b) => b.addEventListener('click', () => { onlyAttention = !onlyAttention; home(false, true); }));
 }
 
 // ---------- project ----------
@@ -238,7 +258,9 @@ const expanded = new Set();
 
 let cur = null;
 async function project(name, reuse) {
-  const p = reuse && cur?.name === name ? cur : (cur = await api('api/project/' + encodeURIComponent(name)));
+  const path = 'api/project/' + encodeURIComponent(name);
+  const p = reuse && cur?.name === name ? cur
+    : (cur = await cached(path, (d) => { if (location.hash === '#/p/' + encodeURIComponent(name)) { cur = d; project(name, true); } }));
   const h = hue(p.name);
   document.documentElement.style.setProperty('--h', h);
   crumbs.innerHTML = `<span>/</span><b>${esc(pretty(p.name))}</b>`;
@@ -430,7 +452,7 @@ addEventListener('keydown', (e) => { if (!e.target.closest?.('.term') && appKey(
 let projectList = [];
 async function palette() {
   if (document.querySelector('.palette')) return;
-  if (!projectList.length) projectList = (await api('api/projects')).projects;
+  if (!projectList.length) projectList = (await cached('api/projects')).projects;
   const groups = Object.fromEntries(TABS);
   const all = [{ name: '', label: 'Home', sub: 'all projects' }, ...projectList.map((p) => {
     const running = [...sessions.values()].filter((s) => s.project === p.name && !s.exited).length;
@@ -533,7 +555,10 @@ async function route(keepScroll) {
   if (keepScroll) scrollTo(0, y); else scrollTo(0, 0);
 }
 addEventListener('hashchange', () => route(false));
-document.getElementById('refresh').addEventListener('click', () => route(true));
-addEventListener('keydown', (e) => { if (e.key === 'r' && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) route(true); });
+// Refresh asks the server for new data, not its cached copy.
+const refresh = async () => { const m = location.hash.match(/^#\/p\/(.+)$/); const path = m ? 'api/project/' + m[1] : 'api/projects';
+  try { cache.set(path, await api(path, true)); } catch {} if (m) cur = null; route(true); };
+document.getElementById('refresh').addEventListener('click', refresh);
+addEventListener('keydown', (e) => { if (e.key === 'r' && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) refresh(); });
 addEventListener('focus', () => { if (Date.now() - lastFetch > 30000) route(true); });
 route(false);
