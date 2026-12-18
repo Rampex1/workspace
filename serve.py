@@ -325,6 +325,23 @@ def cached_listing(fresh=False):
     return data if data is not None and not fresh else rebuild()
 
 
+NEW_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
+def new_project(name, group):
+    """A new folder under ROOT with a README and a git repo, filed under a tab (groups.json)."""
+    d = ROOT / name
+    d.mkdir()  # FileExistsError if it's taken
+    (d / "README.md").write_text(f"# {pretty(name)}\n")
+    git(d, "init", "-q")
+    if group != "projects":  # projects is the default tab: not listed in groups.json
+        f = HERE / "groups.json"
+        groups = json.loads(f.read_text()) if f.exists() else {}
+        groups.setdefault(group, []).append(name)
+        f.write_text("{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in groups.items()) + "\n}\n")
+    return {"name": name}
+
+
 def export(out):
     """Read-only snapshot for GitHub Pages: the page plus the data of every GitHub repo here, public or private
     (a private repo's code stays private on GitHub; the site shows its summary, docs and history). Folders with
@@ -404,12 +421,23 @@ class Handler(SimpleHTTPRequestHandler):
         # Only our own pages may launch: other sites can't forge Origin, and the Host check stops DNS rebinding.
         if not self.local() or self.headers.get("Origin") not in ORIGINS:
             return self.send_error(403)
-        if urlparse(self.path).path != "/api/launch":
+        path = urlparse(self.path).path
+        if path not in ("/api/launch", "/api/new"):
             return self.send_error(404)
         try:
             body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)))
         except ValueError:
             return self.send_error(400)
+        if path == "/api/new":
+            name, group = str(body.get("name", "")).strip(), body.get("group")
+            if not NEW_NAME.fullmatch(name) or group not in ("projects", "dev", "resources"):
+                return self.json({"error": "Use letters, numbers, dots, dashes or underscores"}, 400)
+            try:
+                return self.json(new_project(name, group))
+            except FileExistsError:
+                return self.json({"error": f"{name} already exists"}, 409)
+            except OSError as e:
+                return self.json({"error": str(e)}, 500)
         name, tool = body.get("project"), body.get("tool")
         if name not in {d.name for d in projects()} or tool not in TOOLS:
             return self.send_error(400)

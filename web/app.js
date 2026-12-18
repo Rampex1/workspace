@@ -226,6 +226,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
       <section>
         <div class="ph" style="margin-top:4px;align-items:center">
           <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v))]).map(([v, l, in_]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${icon(v)}${l} <span style="opacity:.55">${in_.length}</span>${v !== filter && in_.some(needsYou) ? '<i class="attn-dot" title="Something here needs attention"></i>' : ''}</button>`).join('')}</div>
+          ${owner && filter !== 'archive' ? `<button type="button" class="new-btn" title="New project in ${esc(Object.fromEntries(TABS)[filter])}">+ New</button>` : ''}
           ${waiting.length ? `<button type="button" class="attn" aria-pressed="${onlyAttention}" title="Uncommitted or unpushed work, open PRs, failing CI">${icon('attention')}${waiting.length} need${waiting.length === 1 ? 's' : ''} attention</button>` : ''}</div>
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
@@ -250,6 +251,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
   else app.innerHTML = markup;
   app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; home(false, true); }));
   app.querySelectorAll('.attn').forEach((b) => b.addEventListener('click', () => { onlyAttention = !onlyAttention; home(false, true); }));
+  app.querySelectorAll('.new-btn').forEach((b) => b.addEventListener('click', () => newProject(b)));
 }
 
 // ---------- project ----------
@@ -569,6 +571,30 @@ async function launch(name, btn) {
     toast(`${res.tab} opened in Rex · ${res.created ? 'new session ' : ''}${res.session}${res.shown ? '' : ' (switch to it in Rex)'}`);
   } catch (e) { toast(`Couldn't open it: ${e.message}`); }
   finally { btn.disabled = false; }
+}
+
+// New project in the open tab: the button turns into a name field; Enter creates the folder, Esc cancels.
+function newProject(btn) {
+  const group = filter, form = document.createElement('form');
+  form.className = 'new-form';
+  form.innerHTML = `<input name="n" placeholder="folder-name" aria-label="New project folder name" spellcheck="false" autocomplete="off"><span class="err" role="alert"></span>`;
+  btn.replaceWith(form);
+  const input = form.n, err = form.querySelector('.err');
+  input.focus();
+  const cancel = () => home(false, true);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') cancel(); });
+  input.addEventListener('blur', () => { if (!input.value.trim()) cancel(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    input.disabled = true;
+    try {
+      const r = await fetch(base + 'api/new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: input.value.trim(), group }) });
+      const res = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+      if (res.error) throw new Error(res.error);
+      cache.set('api/projects', await api('api/projects', true));
+      location.hash = '#/p/' + encodeURIComponent(res.name);
+    } catch (x) { err.textContent = x.message; input.disabled = false; input.focus(); }
+  });
 }
 
 // ---------- pinned tabs: projects pinned to the top bar, like Rex's tabs (Ctrl-S h / l) ----------
