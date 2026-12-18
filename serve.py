@@ -4,7 +4,7 @@
     python3 serve.py            # → http://localhost:4747
 
 Reads git, the orchestrator's .orchestrate/ runs, STATUS/README files and `gh` (PRs, CI).
-Its one action, POST /api/launch, opens Claude, Codex or the orchestrator in a Rex tab in a project folder.
+Reads Claude Code and Codex transcripts for each project's agent runs (shown only to the owner, never exported).
 Binds to 127.0.0.1, rejects foreign Host headers, and only answers its own page's Origin and the public snapshot's (PAGES).
 
     python3 serve.py --export DIR    # read-only snapshot of the public repos into DIR
@@ -139,6 +139,138 @@ def languages(p):
     return [{"name": k, "pct": round(v * 100 / total, 1)} for k, v in sizes.most_common(6)]
 
 
+CLAUDE_DIR, CODEX_DIR = Path.home() / ".claude" / "projects", Path.home() / ".codex"
+_agent_cache = {}  # transcript path → (size, mtime, summary)
+
+
+def _prompt(text):
+    """A typed prompt, or None for the harness's own injected text (<tags>, AGENTS.md, caveats)."""
+    t = (text or "").strip()
+    return None if not t or t.startswith(("<", "# AGENTS.md", "Caveat:", "[Request interrupted", "This session is being continued")) else t
+
+
+def _role_title(t):
+    """A title for one of the orchestrator's agents, from the role and the goal in its prompt."""
+    def after(head):
+        rest = t.split(head, 1)[1] if head in t else ""
+        return next((l.strip() for l in rest.splitlines() if l.strip()), "")
+    if t.startswith("You are a planner"):
+        return "Plan: " + after("Goal:")
+    if t.startswith("You are reviewing work"):
+        return "Review: " + after("## The task it was given")
+    if t.startswith("You are the front desk"):
+        return "Front desk: " + (after("## The user's message") or "reply")
+    return None
+
+
+def _summary(f, read):
+    try:
+        st = f.stat()
+    except OSError:
+        return None
+    hit = _agent_cache.get(f)
+    if hit and hit[:2] == (st.st_size, st.st_mtime):
+        return hit[2]
+    try:
+        out = read(f)
+    except (OSError, ValueError):
+        out = None
+    _agent_cache[f] = (st.st_size, st.st_mtime, out)
+    return out
+
+
+def _claude(f):
+    first = last = title = prompt = cwd = branch = None
+    n, headless = 0, False
+    with open(f, errors="replace") as fh:
+        for line in fh:
+            if '"ai-title"' not in line and '"type":"user"' not in line:  # skip the bulk without parsing it
+                if '"timestamp"' in line and (m := re.search(r'"timestamp":"([^"]+)"', line)):
+                    last = m.group(1)
+                continue
+            d = json.loads(line)
+            if d.get("type") == "ai-title":
+                title = d.get("aiTitle") or title
+                continue
+            last = d.get("timestamp") or last
+            if d.get("type") != "user" or d.get("isSidechain") or d.get("isMeta"):
+                continue
+            c = d.get("message", {}).get("content")
+            text = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c or [] if isinstance(x, dict) and x.get("type") == "text")
+            if (t := _prompt(text)):
+                n += 1
+                prompt = prompt or t
+                first = first or d.get("timestamp")
+                cwd, branch = cwd or d.get("cwd"), branch or d.get("gitBranch")
+                headless = headless or d.get("entrypoint") == "sdk-cli"  # `claude -p`: one of the orchestrator's agents
+    return n and {"agent": "orchestrate" if headless else "claude", "via": "claude", "id": f.stem, "title": (headless and _role_title(prompt)) or title, "prompt": prompt[:400], "prompts": n, "at": first, "end": last, "cwd": cwd, "branch": branch}
+
+
+def _codex(f):
+    first = last = prompt = cwd = sid = branch = None
+    n, headless = 0, False
+    with open(f, errors="replace") as fh:
+        for line in fh:
+            d = json.loads(line)
+            last = d.get("timestamp") or last
+            pl = d.get("payload") or {}
+            if d.get("type") == "session_meta":
+                cwd, sid, branch = pl.get("cwd"), pl.get("id"), (pl.get("git") or {}).get("branch")
+                if isinstance(pl.get("source"), dict):
+                    return None  # Codex's own sub-agents (guardian reviews), not a run of yours
+                headless = pl.get("originator") == "codex_exec"  # `codex exec`: one of the orchestrator's agents
+            elif d.get("type") == "response_item" and pl.get("type") == "message" and pl.get("role") == "user":
+                for t in filter(None, (_prompt(x.get("text")) for x in pl.get("content") or [] if x.get("type") == "input_text")):
+                    n += 1
+                    prompt, first = prompt or t, first or d.get("timestamp")
+    return n and {"agent": "orchestrate" if headless else "codex", "via": "codex", "id": sid, "title": headless and _role_title(prompt) or None, "prompt": prompt[:400], "prompts": n, "at": first, "end": last, "cwd": cwd, "branch": branch}
+
+
+def _codex_meta_cwd(f):
+    with open(f, errors="replace") as fh:
+        pl = json.loads(fh.readline()).get("payload") or {}
+    return pl.get("cwd")
+
+
+def agent_runs(p, limit=40):
+    """Claude Code and Codex sessions started in this project (or a folder inside it), newest first, from their local transcripts."""
+    root = str(p)
+    inside = lambda cwd: bool(cwd) and (cwd == root or cwd.startswith(root + "/"))
+    key = re.sub(r"[^A-Za-z0-9]", "-", root)
+    files = [f for d in CLAUDE_DIR.glob(key + "*") if d.name == key or d.name.startswith(key + "-") for f in d.glob("*.jsonl")]
+    files += [f for f in CODEX_DIR.glob("sessions/*/*/*/*.jsonl") if inside(_codex_cwd(f))]
+    files.sort(key=lambda f: f.stat().st_mtime, reverse=True)
+    names = {}
+    try:
+        for line in (CODEX_DIR / "session_index.jsonl").read_text().splitlines():
+            d = json.loads(line)
+            names[d.get("id")] = d.get("thread_name")
+    except (OSError, ValueError):
+        pass
+    out = []
+    for f in files:
+        r = _summary(f, _codex if f.is_relative_to(CODEX_DIR) else _claude)
+        if r and inside(r["cwd"]):
+            r = dict(r, title=r["title"] or names.get(r["id"]))
+            r["sub"] = r.pop("cwd")[len(root) + 1:] or None  # a worktree or subfolder, if not the project itself
+            out.append(r)
+            if len(out) == limit:
+                break
+    return out
+
+
+_codex_cwds = {}
+
+
+def _codex_cwd(f):
+    if f not in _codex_cwds:
+        try:
+            _codex_cwds[f] = _codex_meta_cwd(f)
+        except (OSError, ValueError):
+            _codex_cwds[f] = None
+    return _codex_cwds[f]
+
+
 def runs(p, limit):
     """The orchestrator's runs: .orchestrate/<YYYYMMDD-HHMMSS>/{plan,results,spent,*.reviewN}.json"""
     base = p / ".orchestrate"
@@ -249,6 +381,7 @@ def detail(p):
                 for c in git(p, "log", "--all", "-n", "60", "--format=%h\x1f%s\x1f%aI\x1f%an\x1f%D").splitlines()]
     s["files"] = len(git(p, "ls-files").splitlines())
     s["runs"] = runs(p, 20)
+    s["agents"] = agent_runs(p)
     if s.get("repo"):
         s["gh"] = gh(s["repo"])
     return s
@@ -373,6 +506,7 @@ def export(out):
     dump = lambda f, obj: f.write_text(student_id.sub("[id]", email.sub("[email]", json.dumps(obj).replace(home, "~"))))
     dump(out / "api" / "projects", data)
     for p, d in zip(data["projects"], details):
+        d.pop("agents", None)  # session transcripts hold your prompts: they stay on this machine
         dump(out / "api" / "project" / p["name"], d)
         if p["logo"]:
             (out / p["logo"]).parent.mkdir(parents=True, exist_ok=True)

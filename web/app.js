@@ -302,7 +302,8 @@ async function project(name, reuse) {
 
   // commits grouped by day
   let lastDay = '', commits = '';
-  for (const c of p.log || []) {
+  const log = p.log || [];
+  for (const c of expanded.has('commits') ? log : log.slice(0, 10)) {
     const d = new Date(c.at), k = dayKey(d);
     if (k !== lastDay) {
       lastDay = k;
@@ -316,6 +317,12 @@ async function project(name, reuse) {
   }
 
   const runs = p.runs || [];
+  const agentHtml = (r) => {
+    const [label, hh] = TOOL_NAMES[r.agent], mins = Math.round((new Date(r.end) - new Date(r.at)) / 60000);
+    return `<li style="--th:${hh}"><i></i><div class="grow"><b>${esc(r.title || r.prompt.split('\n')[0])}</b>
+      <span class="q" title="${esc(r.prompt)}">${esc(r.title && r.agent !== 'orchestrate' ? r.prompt.replace(/\s+/g, ' ') : '')}</span></div>
+      <span class="meta">${label}${r.agent === 'orchestrate' ? ` (${TOOL_NAMES[r.via][0]})` : ''} · ${r.prompts} prompt${r.prompts > 1 ? 's' : ''}${mins >= 1 ? ` · ${mins < 60 ? mins + 'm' : (mins / 60).toFixed(mins < 600 ? 1 : 0) + 'h'}` : ''}${r.sub ? ` · ${esc(r.sub)}` : ''}<br>${rel(r.at)}</span></li>`;
+  };
   const runHtml = (r) => {
     const ok = r.tasks.filter((t) => t.status === 'success').length;
     return `<div class="run"><div class="run-head"><b>${esc(r.name)}</b><span class="pill">${ok}/${r.tasks.length} done</span><span class="when" title="${esc(r.at)}">${rel(r.at)}</span></div>
@@ -337,11 +344,7 @@ async function project(name, reuse) {
           ${p.repo && g.prs.length ? `<a class="pill acc" href="https://github.com/${esc(p.repo)}/pulls" target="_blank" rel="noopener">${g.prs.length} open PR${g.prs.length > 1 ? 's' : ''}</a>` : ''}
           ${p.ci ? `<a class="pill ${p.ci.conclusion === 'success' ? 'ok' : p.ci.conclusion === 'failure' ? 'bad' : 'warn'}" href="${esc(p.ci.url)}" target="_blank" rel="noopener">CI ${esc(p.ci.conclusion || '')}</a>` : ''}
         </div>
-        ${owner ? `<div class="launch" role="group" aria-label="${desk ? 'New session' : 'Open in Rex'}">
-          <span class="launch-label">${desk ? 'New session' : 'Open in Rex'}</span>
-          ${Object.entries(TOOL_NAMES).filter(([t]) => desk || t !== 'shell').map(([t, [l, hh]]) =>
-            `<button type="button" data-launch="${t}" style="--th:${hh}"><i></i>${l}</button>`).join('')}
-        </div>` : `<div class="launch locked" role="group" aria-label="New session (owner only)">
+        ${owner ? '' : `<div class="launch locked" role="group" aria-label="New session (owner only)">
           <span class="launch-label">New session</span>
           ${Object.entries(TOOL_NAMES).map(([t, [l, hh]]) => `<button type="button" data-locked style="--th:${hh}" aria-disabled="true" title="Read-only: only the owner can start sessions"><i></i>${l}</button>`).join('')}
           <span class="lock-note">${icon('lock')}<span><b>Owner only.</b> In my desktop app these open Claude, Codex or a shell right inside the project, as live tabs.</span></span>
@@ -364,12 +367,18 @@ async function project(name, reuse) {
         ${docs.length ? `<section class="panel"><div class="tabs" role="tablist">${docs.map(([k]) => `<button type="button" role="tab" data-tab="${esc(k)}" class="${k === tab ? 'on' : ''}">${esc(k)}</button>`).join('')}
           <span class="path">${esc(p.docs[tab].path)}</span></div>
           <div class="md">${renderMd(p.docs[tab].text, p.name, p.docs[tab].path, p.repo)}</div></section>` : ''}
+        ${p.agents ? `<section class="panel"><div class="ph"><h2>Agent runs</h2><span class="count">${p.agents.length}${p.agents.length === 40 ? '+' : ''}</span>
+          <span class="right">Claude, Codex and the orchestrator's agents · only on this machine</span></div>
+          ${p.agents.length ? `<ul class="agents">${(expanded.has('agents') ? p.agents : p.agents.slice(0, 6)).map(agentHtml).join('')}</ul>
+            ${p.agents.length > 6 ? `<button class="more" data-more="agents" type="button">${expanded.has('agents') ? 'show fewer' : `show all ${p.agents.length}`}</button>` : ''}`
+            : '<div class="empty">No Claude Code or Codex sessions here yet.</div>'}</section>` : ''}
         <section class="panel"><div class="ph"><h2>Orchestrator runs</h2><span class="count">${runs.length}</span>
           <span class="right">${runs.length ? 'from .orchestrate/' : ''}</span></div>
           ${runs.length ? `<div class="runs">${(expanded.has('runs') ? runs : runs.slice(0, 4)).map(runHtml).join('')}</div>
             ${runs.length > 4 ? `<button class="more" data-more="runs" type="button">${expanded.has('runs') ? 'show fewer' : `show all ${runs.length} runs`}</button>` : ''}`
-            : `<div class="empty">No orchestrator runs here yet. Use Open in Rex → Orchestrator above to start one.</div>`}</section>
-        ${p.git ? `<section class="panel"><div class="ph"><h2>Commits</h2><span class="count">latest ${p.log.length}</span></div><ul class="commits">${commits}</ul></section>` : ''}
+            : `<div class="empty">No orchestrator runs here yet.${desk ? ' Start one from ⌘K → New Orchestrator session.' : ''}</div>`}</section>
+        ${p.git ? `<section class="panel"><div class="ph"><h2>Commits</h2><span class="count">latest ${p.log.length}</span></div><ul class="commits">${commits}</ul>
+          ${log.length > 10 ? `<button class="more" data-more="commits" type="button">${expanded.has('commits') ? 'show fewer' : `show all ${log.length}`}</button>` : ''}</section>` : ''}
       </div>
       <aside>
         ${p.git ? `
@@ -396,7 +405,6 @@ async function project(name, reuse) {
     const t = document.createElement('span'); t.className = a.className; t.textContent = a.classList.contains('pill') && !a.classList.contains('acc') ? '🔒 private repo' : a.textContent; a.replaceWith(t); });
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { docTab[name] = b.dataset.tab; project(name, true); }));
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
-  app.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => (desk ? newSession(p.name, b.dataset.launch) : launch(p.name, b))));
   app.querySelectorAll('[data-locked]').forEach((b) => b.addEventListener('click', () => toast('Read-only: sessions only start in the owner\u2019s desktop app')));
   if (desk) mountSessions(p.name, typing);
 }
@@ -497,7 +505,8 @@ async function palette() {
   const all = [{ name: '', label: 'Home', sub: 'all projects' }, ...projectList.map((p) => {
     const running = [...sessions.values()].filter((s) => s.project === p.name && !s.exited).length;
     return { p, name: p.name, label: pretty(p.name), sub: running ? `▶ ${running} running` : groups[p.group] || '' };
-  }), ...(desk ? Object.entries(THEMES).map(([k, [label]]) => ({ theme: k, name: 'theme ' + label, label: `Theme: ${label}`, sub: k === theme ? 'current' : '' })) : [])];
+  }), ...(desk && here() ? Object.entries(TOOL_NAMES).map(([t, [l]]) => ({ tool: t, name: 'new session ' + l, label: `New ${l} session`, sub: pretty(here()) })) : []),
+  ...(desk ? Object.entries(THEMES).map(([k, [label]]) => ({ theme: k, name: 'theme ' + label, label: `Theme: ${label}`, sub: k === theme ? 'current' : '' })) : [])];
   const dlg = document.createElement('dialog');
   dlg.className = 'palette';
   dlg.innerHTML = `<input type="text" placeholder="Go to project…" aria-label="Go to project" spellcheck="false" autocomplete="off">
@@ -506,11 +515,11 @@ async function palette() {
   const input = dlg.querySelector('input'), ul = dlg.querySelector('ul');
   let items = all, sel = 0;
   const render = () => {
-    ul.innerHTML = items.map((it, i) => `<li role="option" data-i="${i}" aria-selected="${i === sel}">${it.p ? glyph(it.p) : `<span class="glyph">${it.theme ? '◐' : '⌂'}</span>`}${esc(it.label)}<span>${esc(it.sub)}</span></li>`).join('')
+    ul.innerHTML = items.map((it, i) => `<li role="option" data-i="${i}" aria-selected="${i === sel}">${it.p ? glyph(it.p) : `<span class="glyph">${it.theme ? '◐' : it.tool ? '▶' : '⌂'}</span>`}${esc(it.label)}<span>${esc(it.sub)}</span></li>`).join('')
       || '<li class="none">No project matches</li>';
     ul.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   };
-  const go = (it) => { dlg.close(); if (it?.theme) setTheme(it.theme); else if (it) location.hash = it.name ? '#/p/' + encodeURIComponent(it.name) : '#/'; };
+  const go = (it) => { dlg.close(); if (it?.tool) newSession(here(), it.tool); else if (it?.theme) setTheme(it.theme); else if (it) location.hash = it.name ? '#/p/' + encodeURIComponent(it.name) : '#/'; };
   input.addEventListener('input', () => { const q = input.value.toLowerCase().replace(/\s+/g, ''); items = all.filter((it) => (it.label + it.name).toLowerCase().replace(/\s+/g, '').includes(q)); sel = 0; render(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1); render(); }
@@ -568,17 +577,6 @@ async function mountSessions(project, focus) {
   const fit = () => { if (cur.el.isConnected) cur.fit.fit(); };
   fit(); new ResizeObserver(fit).observe(slot);
   if (focus) cur.term.focus();
-}
-
-async function launch(name, btn) {
-  btn.disabled = true;
-  try {
-    const r = await fetch(base + 'api/launch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: name, tool: btn.dataset.launch }) });
-    const res = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-    if (res.error) throw new Error(res.error);
-    toast(`${res.tab} opened in Rex · ${res.created ? 'new session ' : ''}${res.session}${res.shown ? '' : ' (switch to it in Rex)'}`);
-  } catch (e) { toast(`Couldn't open it: ${e.message}`); }
-  finally { btn.disabled = false; }
 }
 
 // New project in the open tab: the button turns into a name field; Enter creates the folder, Esc cancels.
