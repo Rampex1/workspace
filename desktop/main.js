@@ -206,7 +206,7 @@ function publish() {
 
 app.setName('Workspace');
 app.whenReady().then(async () => {
-  app.dock?.setIcon(path.join(__dirname, 'icon.png')); // our neon grid, not Electron's atom
+  app.dock?.setIcon(path.join(__dirname, 'icon.png')); // our neon prompt-in-a-window, not Electron's atom
   await startServer();
   publish();
   setInterval(publish, 2 * 60_000); // ponytail: a 2-min poll (pushes only when something changed); publish on events if that's still too slow
