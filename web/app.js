@@ -153,17 +153,12 @@ async function cached(path, onNew) {
 }
 const onHome = () => !location.hash.startsWith('#/p/');
 
-// Recent commits as a timeline: grouped by day, each on its project's rail with the project's logo,
-// a "Area:" prefix shown as a tag and "(#12)" as a PR pill.
+// Recent commits as a timeline: grouped by day, each on its project's rail with the project's logo. Each reads
+// project, then the message as written, then its sha and time.
 function feedHtml(feed, ps) {
   const byName = Object.fromEntries(ps.map((p) => [p.name, p]));
   const today = dayKey(new Date()), yesterday = dayKey(new Date(Date.now() - DAY));
   const label = (k, d) => k === today ? 'Today' : k === yesterday ? 'Yesterday' : d.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' });
-  const msg = (m) => {
-    const t = /^([^:]{2,24}): (.+)$/.exec(m);
-    const body = esc(t ? t[2] : m).replace(/\(#(\d+)\)/g, '<span class="pr">#$1</span>');
-    return (t ? `<span class="tag">${esc(t[1])}</span>` : '') + body;
-  };
   const days = [];
   for (const c of feed) { const d = new Date(c.at), k = dayKey(d); if (days.at(-1)?.k !== k) days.push({ k, d, cs: [] }); days.at(-1).cs.push(c); }
   return days.map(({ k, d, cs }) => `<li class="day"><span>${label(k, d)}</span><i>${cs.length} commit${cs.length === 1 ? '' : 's'}</i></li>`
@@ -171,8 +166,9 @@ function feedHtml(feed, ps) {
       const same = cs[i - 1]?.p === c.p, p = byName[c.p];
       const when = k === today ? new Date(c.at).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' }) : rel(c.at);
       return `<li class="c${same ? ' same' : ''}" style="--h:${hue(c.p)}"><span class="node">${same ? '<b></b>' : p ? glyph(p) : '<b></b>'}</span><div>
-        <div class="msg">${msg(c.msg)}</div>
-        <div class="meta"><a href="#/p/${encodeURIComponent(c.p)}">${esc(pretty(c.p))}</a><span class="sha">${esc(c.sha)}</span><time datetime="${esc(c.at)}">${when}</time></div></div></li>`;
+        <a class="repo" href="#/p/${encodeURIComponent(c.p)}">${esc(pretty(c.p))}</a>
+        <div class="msg">${esc(c.msg)}</div>
+        <div class="meta"><span class="sha">${esc(c.sha)}</span><time datetime="${esc(c.at)}">${when}</time></div></div></li>`;
     }).join('')).join('');
 }
 
