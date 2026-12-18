@@ -5,7 +5,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper"
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && sh brand.sh"
   },
   "devDependencies": {
     "electron": "^45.8.2"
