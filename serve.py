@@ -325,6 +325,7 @@ def publish():
     with tempfile.TemporaryDirectory() as tmp:
         site = Path(tmp) / "site"
         export(site)
+        subprocess.run(["node", HERE / "check.js", site], check=True)  # never push a page that crashes for visitors
         run = lambda *a: subprocess.run(["git", *a], cwd=site, check=True, capture_output=True, text=True).stdout.strip()
         run("init", "-q")
         run("add", "-A")

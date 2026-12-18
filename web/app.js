@@ -127,10 +127,10 @@ async function home() {
   const today = ps.filter((p) => lastAt(p) && Date.now() - new Date(lastAt(p)) < DAY).length;
   const hr = new Date().getHours(), first = (data.user || '').split(' ')[0];
   const owners = {}; ps.forEach((p) => { const o = p.repo?.split('/')[0]; if (o) owners[o] = (owners[o] || 0) + 1; });
-  const owner = Object.entries(owners).sort((a, b) => b[1] - a[1])[0]?.[0];
-  const initial = esc((first || owner || '?')[0].toUpperCase());
-  const avatar = `<a class="avatar" ${owner ? `href="https://github.com/${esc(owner)}" target="_blank" rel="noopener" title="@${esc(owner)} on GitHub"` : ''}>${owner
-    ? `<img src="https://github.com/${esc(owner)}.png?size=200" alt="" onerror="this.outerHTML='<span>${initial}</span>'">` : `<span>${initial}</span>`}</a>`;
+  const handle = Object.entries(owners).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const initial = esc((first || handle || '?')[0].toUpperCase());
+  const avatar = `<a class="avatar" ${handle ? `href="https://github.com/${esc(handle)}" target="_blank" rel="noopener" title="@${esc(handle)} on GitHub"` : ''}>${handle
+    ? `<img src="https://github.com/${esc(handle)}.png?size=200" alt="" onerror="this.outerHTML='<span>${initial}</span>'">` : `<span>${initial}</span>`}</a>`;
   const greet = `${hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}.`;
 
   const feed = ps.flatMap((p) => (p.recent || []).map((c) => ({ ...c, p: p.name }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 22);
@@ -140,7 +140,7 @@ async function home() {
     <section class="hello">
       <div class="me">${avatar}<div><div class="date">${new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <h1>${greet}</h1>
-        <p>${owner ? `<a href="https://github.com/${esc(owner)}" target="_blank" rel="noopener" style="color:var(--ink)">@${esc(owner)}</a> · ` : ''}${current.length} active projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div></div>
+        <p>${handle ? `<a href="https://github.com/${esc(handle)}" target="_blank" rel="noopener" style="color:var(--ink)">@${esc(handle)}</a> · ` : ''}${current.length} active projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div></div>
       <div class="stats">
         <div class="stat"><b>${week}</b><span>commits · 7d</span></div>
         <div class="stat"><b>${streak}</b><span>day streak</span></div>
