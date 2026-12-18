@@ -8,6 +8,9 @@
 ```sh
 claude plugin marketplace add DietrichGebert/ponytail
 claude plugin install ponytail@ponytail
+# Codex: then open /hooks in Codex, trust its two hooks, start a new thread
+codex plugin marketplace add DietrichGebert/ponytail
+codex plugin add ponytail@ponytail
 ```
 
 Use: always on; `/ponytail lite|full|ultra`, `/ponytail-review`, `/ponytail-audit`; "stop ponytail" to turn off.

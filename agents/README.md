@@ -70,7 +70,7 @@ With the orchestrator's phone listener running (`orchestrate phone --install`, s
 
 ## External
 
-Skills and plugins by others that I've installed: one folder each in [`skills/external/`](skills/external/), with source, install command and usage (archify, graphify, i-have-adhd, impeccable, ponytail).
+Skills and plugins by others that I've installed: one folder each in [`skills/external/`](skills/external/), with source, install command and usage (archify, graphify, i-have-adhd, ponytail). Each works in Claude Code and Codex, so in the orchestrator too: it runs the real `claude` and `codex`. archify and graphify reach Codex through the `~/.agents/skills` links above; ponytail and i-have-adhd have Codex plugins, installed with the `codex plugin` lines in their notes.
 
 ## Context
 
