@@ -527,6 +527,7 @@ function addressed(text, list, project) { // → { to: the tabs named (longest n
   if (here_.length) to = here_;
   return { to, what: k ? text.slice(said[k - 1].end).replace(/^[\s\p{P}]+/u, '').trim() : '' };
 }
+const VOICE = false; // parked: the mic button is hidden and nothing listens; true brings it all back (code below and in desktop/main.js)
 let listening = false;
 function listen(on) {
   listening = on; localStorage.setItem('listen', on ? '1' : '');
@@ -544,7 +545,8 @@ if (desk?.listen) {
     toast(`${to[0].name} ← ${what}`);
   });
   desk.onVoiceError((why) => { listening = false; localStorage.setItem('listen', ''); toast(`Stopped listening: ${why}`); refreshSessions(); });
-  if (localStorage.getItem('listen')) (listening = true), desk.listen(true); // it stays on across reloads and restarts
+  if (VOICE && localStorage.getItem('listen')) (listening = true), desk.listen(true); // it stays on across reloads and restarts
+  else desk.listen(false); // parked (or off): stop a listener still running in the app from before
 }
 function runningHtml(ps) {
   const live = liveSessions();
@@ -689,7 +691,7 @@ async function mountSessions(project, focus) {
   box.innerHTML = `<div class="ph"><h2>${fullSessions ? switcher : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
     const hh = TOOL_NAMES[s.tool][1];
     return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}" title="Double-click to rename"><i></i>${esc(s.name)}${s.bell ? icon('bell') : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
-  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${desk.listen ? `<button type="button" class="mic-btn" aria-pressed="${listening}" title="${listening ? 'Listening: start with a tab\'s name (&quot;Claude 2, run the tests&quot;). Click to stop' : 'Listen: say a tab\'s name, then what it should do'}">${icon('mic')}</button>` : ''}${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
+  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${VOICE && desk.listen ? `<button type="button" class="mic-btn" aria-pressed="${listening}" title="${listening ? 'Listening: start with a tab\'s name (&quot;Claude 2, run the tests&quot;). Click to stop' : 'Listen: say a tab\'s name, then what it should do'}">${icon('mic')}</button>` : ''}${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
   box.querySelector('.full-btn').addEventListener('click', () => toggleFull());
   box.querySelector('.mic-btn')?.addEventListener('click', () => listen(!listening));
   box.querySelector('.stab-add').addEventListener('click', () => newSession(project, 'shell'));
