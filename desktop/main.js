@@ -138,7 +138,7 @@ const BREW = { ...process.env, PATH: `${process.env.PATH}:/opt/homebrew/bin:/usr
 const RATE = 16000, FRAME = RATE / 50; // 20 ms frames of 16-bit mono
 const GATE = +process.env.WORKSPACE_VOICE_GATE || 3; // calibration knob: how much louder than the room counts as talking
 const NOISE = /\[[A-Z _]+\]|\([a-z ]+\)/g; // whisper's [BLANK_AUDIO], (music) and the like
-let ear = null, queue = Promise.resolve(), tmp;
+let ear = null, turn = 0, queue = Promise.resolve(), tmp;
 const wav = (pcm) => {
   const h = Buffer.alloc(44);
   h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
@@ -150,18 +150,20 @@ const transcribe = (pcm) => (queue = queue.then(() => new Promise((done) => {
   tmp ||= fs.mkdtempSync(path.join(os.tmpdir(), 'workspace-voice-'));
   const f = path.join(tmp, 'said.wav');
   fs.writeFileSync(f, wav(pcm));
-  execFile('whisper-cli', ['-m', MODEL, '-f', f, '-nt', '-np', '-l', 'en'], { env: BREW, timeout: 60_000 }, (err, out) => {
+  execFile('whisper-cli', ['-m', MODEL, '-f', f, '-nt', '-np', '-l', 'en'], { env: BREW, timeout: 60_000 }, (err, out, stderr) => {
     fs.rmSync(f, { force: true });
+    if (err && ear) { listen(false); send('voice:error', err.code === 'ENOENT' ? 'it needs whisper.cpp: brew install whisper-cpp' : `whisper failed: ${String(stderr).trim().slice(-200) || err.message}`); }
     const text = err ? '' : out.replace(NOISE, '').split(/\s+/).join(' ').trim();
     if (text) send('voice:heard', text);
     done();
   });
 })));
 async function listen(on) {
-  const old = ear; ear = null; old?.kill();
+  const mine = ++turn, old = ear; ear = null; old?.kill();
   if (!on) return;
   if (!fs.existsSync(MODEL)) return send('voice:error', `it needs the speech model at ${MODEL}`);
-  if (process.platform === 'darwin' && !(await systemPreferences.askForMediaAccess('microphone'))) return send('voice:error', 'the microphone is off for Workspace (System Settings → Privacy → Microphone)');
+  if (process.platform === 'darwin' && !(await systemPreferences.askForMediaAccess('microphone'))) return mine === turn && send('voice:error', 'the microphone is off for Workspace (System Settings → Privacy → Microphone)');
+  if (mine !== turn) return; // switched off (or on again) while macOS asked
   const ff = (ear = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'avfoundation', '-i', ':default', '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-'], { env: BREW }));
   // ponytail: a plain loudness gate that follows the room; a steady loud noise (music) keeps it "talking", Silero VAD if that bites.
   let rest = Buffer.alloc(0), floor = 200, said = null, quiet = 0, voiced = 0, why = '';
