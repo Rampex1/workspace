@@ -318,16 +318,14 @@ async function project(name, reuse) {
   }
 
   const runs = p.runs || [];
-  const agentHtml = (r, k) => {
-    const [label, hh] = TOOL_NAMES[r.agent], mins = Math.round((new Date(r.end) - new Date(r.at)) / 60000);
-    const did = [r.commits.length && `${r.commits.length} commit${r.commits.length > 1 ? 's' : ''}`, r.changed.length && `${r.changed.length} file${r.changed.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
-    return `<li style="--th:${hh}"><details${openRuns.has(r.id) ? ' open' : ''} data-run="${esc(r.id)}"><summary><i></i><div class="grow"><b>${esc(r.title || r.prompt.split('\n')[0])}</b>
-      <span class="q">${esc(r.title && r.agent !== 'orchestrate' ? r.prompt.replace(/\s+/g, ' ') : '')}</span></div>
-      <span class="meta">${label}${r.agent === 'orchestrate' ? ` (${TOOL_NAMES[r.via][0]})` : ''} · ${r.prompts} prompt${r.prompts > 1 ? 's' : ''}${mins >= 1 ? ` · ${mins < 60 ? mins + 'm' : (mins / 60).toFixed(mins < 600 ? 1 : 0) + 'h'}` : ''}${r.sub ? ` · ${esc(r.sub)}` : ''}<br>${did ? `<em>${did}</em> · ` : ''}${rel(r.at)}</span></summary>
+  const agentHtml = (r) => {
+    const [label, hh] = TOOL_NAMES[r.agent];
+    return `<li style="--th:${hh}"><details${openRuns.has(r.id) ? ' open' : ''} data-run="${esc(r.id)}"><summary title="${label}${r.agent === 'orchestrate' ? ` (${TOOL_NAMES[r.via][0]})` : ''}"><i></i>
+      <b>${esc(r.title || r.prompt.split('\n')[0])}</b><span class="meta" title="Last active">${rel(r.end)}</span></summary>
       <div class="run-detail">
         ${r.commits.length ? `<h4>Commits</h4><ul class="mini">${r.commits.map((c) => `<li><code>${esc(c.sha)}</code> ${esc(c.msg)}</li>`).join('')}</ul>` : ''}
         ${r.changed.length ? `<h4>Files it edited</h4><ul class="mini files">${r.changed.map((f) => `<li><code>${esc(f)}</code></li>`).join('')}</ul>` : ''}
-        ${!did ? '<p class="none">No commits, and no files edited with an edit tool (it may have only read, answered, or changed files through the shell).</p>' : ''}
+        ${!r.commits.length && !r.changed.length ? '<p class="none">No commits, and no files edited with an edit tool (it may have only read, answered, or changed files through the shell).</p>' : ''}
         ${r.reply ? `<h4>Its last message</h4><div class="reply md">${renderMd(r.reply, p.name, '', p.repo)}</div>` : ''}
         <p class="first"><b>You asked:</b> ${esc(r.prompt)}</p>
         ${desk && r.agent !== 'orchestrate' && r.id ? `<button type="button" class="resume" data-resume="${esc(r.id)}" data-tool="${r.agent}" data-sub="${esc(r.sub || '')}">${icon('play')}Resume in ${label}</button>` : ''}
@@ -378,8 +376,7 @@ async function project(name, reuse) {
         ${docs.length ? `<section class="panel"><div class="tabs" role="tablist">${docs.map(([k]) => `<button type="button" role="tab" data-tab="${esc(k)}" class="${k === tab ? 'on' : ''}">${esc(k)}</button>`).join('')}
           <span class="path">${esc(p.docs[tab].path)}</span></div>
           <div class="md">${renderMd(p.docs[tab].text, p.name, p.docs[tab].path, p.repo)}</div></section>` : ''}
-        ${p.agents ? `<section class="panel"><div class="ph"><h2>Agent runs</h2><span class="count">${p.agents.length}${p.agents.length === 40 ? '+' : ''}</span>
-          <span class="right">Claude, Codex and the orchestrator's agents · only on this machine</span></div>
+        ${p.agents ? `<section class="panel"><div class="ph"><h2>Agent runs</h2><span class="count">${p.agents.length}${p.agents.length === 40 ? '+' : ''}</span></div>
           ${p.agents.length ? `<ul class="agents">${(expanded.has('agents') ? p.agents : p.agents.slice(0, 6)).map(agentHtml).join('')}</ul>
             ${p.agents.length > 6 ? `<button class="more" data-more="agents" type="button">${expanded.has('agents') ? 'show fewer' : `show all ${p.agents.length}`}</button>` : ''}`
             : '<div class="empty">No Claude Code or Codex sessions here yet.</div>'}</section>` : ''}
