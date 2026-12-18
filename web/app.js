@@ -450,7 +450,10 @@ async function project(name, reuse) {
   }));
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
   app.querySelectorAll('details[data-run]').forEach((d) => d.addEventListener('toggle', () => (d.open ? openRuns.add(d.dataset.run) : openRuns.delete(d.dataset.run))));
-  app.querySelectorAll('[data-resume]').forEach((b) => b.addEventListener('click', () => newSession(p.name, b.dataset.tool, { resume: b.dataset.resume, sub: b.dataset.sub })));
+  app.querySelectorAll('[data-resume]').forEach((b) => b.addEventListener('click', async () => {
+    await newSession(p.name, b.dataset.tool, { resume: b.dataset.resume, sub: b.dataset.sub });
+    document.getElementById('sessions')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); // up to the resumed session
+  }));
   app.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => newSession(p.name, b.dataset.launch)));
   app.querySelectorAll('.commit-btn').forEach((b) => b.addEventListener('click', () => commitDialog(p.name)));
   app.querySelectorAll('[data-locked]').forEach((b) => b.addEventListener('click', () => toast('Read-only: sessions only start in the owner\u2019s desktop app')));
