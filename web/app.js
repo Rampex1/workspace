@@ -22,9 +22,22 @@ const pretty = (n) => n.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-_\s]+/).fil
   .map((w) => ACRONYMS[w.toLowerCase()] || w[0].toUpperCase() + w.slice(1)).join(' ');
 const glyph = (p) => p.logo ? `<img class="glyph" src="${esc(base + p.logo)}" alt="">` : `<span class="glyph">${esc(p.name[0].toUpperCase())}</span>`;
 const hue = (name) => { let h = 5381; for (const c of name) h = (h * 33) ^ c.charCodeAt(0); return Math.abs(h * 137) % 360; };
-const acc = (h, a = 1) => `oklch(0.8 0.13 ${h} / ${a})`;
+const acc = (h, a = 1) => `oklch(var(--acc-l) var(--acc-c) ${h} / ${a})`; // h: a hue, or 'var(--heat-h)'
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const DAY = 864e5;
+// Line icons (Lucide, ISC licence), drawn at 1em in currentColor.
+const ICONS = {
+  branch: '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  pr: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" x2="6" y1="9" y2="21"/>',
+  projects: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  dev: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  resources: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  attention: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+};
+const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 function rel(iso) {
   if (!iso) return '';
   const s = (Date.now() - new Date(iso)) / 1000;
@@ -62,20 +75,22 @@ function calendar(days, h, tip = (k, n) => `${k}: ${n} commit${n === 1 ? '' : 's
     if (d > today) break;
     const col = Math.floor(i / 7), row = i % 7, k = dayKey(d), n = days?.[k] || 0;
     const lvl = n ? Math.min(4, Math.ceil(4 * Math.sqrt(n / max))) : 0;
-    const fill = lvl ? acc(h, [0, 0.28, 0.5, 0.75, 1][lvl]) : 'var(--line)';
-    cells += `<rect class="day" x="${X0 + col * C}" y="${Y0 + row * C}" width="11" height="11" rx="2.5" fill="${fill}"><title>${esc(tip(k, n))}</title></rect>`;
+    const fill = level(h, lvl);
+    cells += `<rect class="day${lvl === 4 ? ' top' : ''}" x="${X0 + col * C}" y="${Y0 + row * C}" width="11" height="11" rx="2.5" style="fill:${fill}"><title>${esc(tip(k, n))}</title></rect>`;
     if (row === 0 && d.getMonth() !== lastMonth && d.getDate() <= 7) { lastMonth = d.getMonth(); months += `<text x="${X0 + col * C}" y="12">${d.toLocaleString('en', { month: 'short' })}</text>`; }
   }
   const labels = [[1, 'Mon'], [3, 'Wed'], [5, 'Fri']].map(([r, t]) => `<text x="0" y="${Y0 + r * C + 9}">${t}</text>`).join('');
   return `<svg viewBox="0 0 ${X0 + 53 * C} ${Y0 + 7 * C}" role="img" aria-label="Commit calendar"><g style="font:500 10px var(--mono);fill:var(--muted)">${months}${labels}</g>${cells}</svg>
-    <div class="cal-foot">less ${[0, 1, 2, 3, 4].map((l) => `<i style="background:${l ? acc(h, [0, 0.28, 0.5, 0.75, 1][l]) : 'var(--line)'}"></i>`).join('')} more</div>`;
+    <div class="cal-foot">less ${[0, 1, 2, 3, 4].map((l) => `<i style="background:${level(h, l)}"></i>`).join('')} more</div>`;
 }
+// A heat-map level's colour. The home calendar (h = 'var(--heat-h)') lets a theme set each level as --heat-1..4.
+const level = (h, l) => !l ? 'var(--line)' : h === 'var(--heat-h)' ? `var(--heat-${l}, ${acc(h, [0, 0.28, 0.5, 0.75, 1][l])})` : acc(h, [0, 0.28, 0.5, 0.75, 1][l]);
 function spark(days, h) {
   const now = new Date(), vals = Array.from({ length: 30 }, (_, i) => days?.[dayKey(new Date(now - (29 - i) * DAY))] || 0);
   const max = Math.max(1, ...vals);
   return `<svg viewBox="0 0 300 34" preserveAspectRatio="none" aria-hidden="true">${vals.map((v, i) => {
     const bh = v ? Math.max(4, (v / max) * 32) : 2;
-    return `<rect x="${i * 10 + 1}" y="${34 - bh}" width="8" height="${bh}" rx="1.5" fill="${v ? acc(h, 0.35 + 0.65 * (v / max)) : 'var(--line2)'}"/>`;
+    return `<rect x="${i * 10 + 1}" y="${34 - bh}" width="8" height="${bh}" rx="1.5" style="fill:${v ? acc(h, 0.35 + 0.65 * (v / max)) : 'var(--line2)'}"/>`;
   }).join('')}</svg>`;
 }
 
@@ -116,6 +131,7 @@ async function home() {
   document.title = 'Workspace';
   const data = await api('api/projects');
   if (!owner) live.title = 'A snapshot of the public repos';
+  projectList = data.projects;
   const ps = data.projects.sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
   const all = {};
   const by = {};
@@ -131,7 +147,7 @@ async function home() {
   const initial = esc((first || handle || '?')[0].toUpperCase());
   const avatar = `<a class="avatar" ${handle ? `href="https://github.com/${esc(handle)}" target="_blank" rel="noopener" title="@${esc(handle)} on GitHub"` : ''}>${handle
     ? `<img src="https://github.com/${esc(handle)}.png?size=200" alt="" onerror="this.outerHTML='<span>${initial}</span>'">` : `<span>${initial}</span>`}</a>`;
-  const greet = `${hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}.`;
+  const greet = `${hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? `, <em>${esc(first)}.</em>` : '.'}`;
 
   const feed = ps.flatMap((p) => (p.recent || []).map((c) => ({ ...c, p: p.name }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 22);
   const shown = ps.filter((p) => inTab(p, filter));
@@ -142,18 +158,18 @@ async function home() {
         <h1>${greet}</h1>
         <p>${handle ? `<a href="https://github.com/${esc(handle)}" target="_blank" rel="noopener" style="color:var(--ink)">@${esc(handle)}</a> · ` : ''}${current.length} active projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div></div>
       <div class="stats">
-        <div class="stat"><b>${week}</b><span>commits · 7d</span></div>
-        <div class="stat"><b>${streak}</b><span>day streak</span></div>
-        <div class="stat ${dirty ? 'warn' : ''}"><b>${dirty}</b><span>uncommitted</span></div>
-        <div class="stat"><b>${prs}</b><span>open PRs</span></div>
+        <div class="stat">${icon('branch')}<b>${week}</b><span>commits · 7d</span></div>
+        <div class="stat">${icon('flame')}<b>${streak}</b><span>day streak</span></div>
+        <div class="stat ${dirty ? 'warn' : ''}">${icon('layers')}<b>${dirty}</b><span>uncommitted</span></div>
+        <div class="stat">${icon('pr')}<b>${prs}</b><span>open PRs</span></div>
       </div>
     </section>
     <section class="panel cal"><div class="ph"><h2>Activity</h2><span class="count">all projects · all branches</span><span class="right">${year.toLocaleString()} commits in the last year</span></div>
-      ${calendar(all, 165, (k, n) => n ? `${k}: ${n} commits\n${by[k].sort((a, b) => b[1] - a[1]).map(([p, c]) => `  ${pretty(p)}  ${c}`).join('\n')}` : `${k}: no commits`)}</section>
+      ${calendar(all, 'var(--heat-h)', (k, n) => n ? `${k}: ${n} commits\n${by[k].sort((a, b) => b[1] - a[1]).map(([p, c]) => `  ${pretty(p)}  ${c}`).join('\n')}` : `${k}: no commits`)}</section>
     <div class="home-grid">
       <section>
         <div class="ph" style="margin-top:4px"><h2>Projects</h2><span class="count">${shown.length}</span>
-          <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v)).length]).map(([v, l, n]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${l} <span style="opacity:.55">${n}</span></button>`).join('')}</div></div>
+          <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v)).length]).map(([v, l, n]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${icon(v)}${l} <span style="opacity:.55">${n}</span></button>`).join('')}</div></div>
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}">
@@ -332,11 +348,30 @@ if (desk) {
   // ponytail: output between list() and its reply is dropped after a reload; tag chunks with offsets if it shows.
   desk.list().then((list) => list.forEach((s) => sessions.set(s.id, { ...s, pending: s.buf })));
 }
-// Your Rex terminal settings: Catppuccin Mocha, JetBrainsMono Nerd Font Mono 18, steady block cursor.
-const REX_TERM = { fontFamily: '"JetBrainsMono Nerd Font Mono", "JetBrains Mono", Menlo, monospace', fontSize: 18, cursorStyle: 'block', cursorBlink: false,
-  theme: { background: 'rgba(0,0,0,0)', foreground: '#cdd6f4', cursor: '#f5e0dc', cursorAccent: '#1e1e2e', selectionBackground: '#585b70', selectionForeground: '#cdd6f4',
-    black: '#45475a', red: '#f38ba8', green: '#a6e3a1', yellow: '#f9e2af', blue: '#89b4fa', magenta: '#f5c2e7', cyan: '#94e2d5', white: '#bac2de',
-    brightBlack: '#585b70', brightRed: '#f38ba8', brightGreen: '#a6e3a1', brightYellow: '#f9e2af', brightBlue: '#89b4fa', brightMagenta: '#f5c2e7', brightCyan: '#94e2d5', brightWhite: '#a6adc8' } };
+// Themes (drafts): UI tokens live in style.css under html.desktop[data-theme]; here, each one's terminal palette.
+// Catppuccin Mocha is your Rex theme. Order: fg, cursor, cursorAccent, selection, then the 16 ANSI colours.
+const THEMES = {
+  catppuccin: ['Catppuccin Mocha', '#cdd6f4', '#f5e0dc', '#1e1e2e', '#585b70', '#45475a #f38ba8 #a6e3a1 #f9e2af #89b4fa #f5c2e7 #94e2d5 #bac2de #585b70 #f38ba8 #a6e3a1 #f9e2af #89b4fa #f5c2e7 #94e2d5 #a6adc8'],
+  dracula: ['Dracula', '#f8f8f2', '#f8f8f2', '#282a36', '#44475a', '#21222c #ff5555 #50fa7b #f1fa8c #bd93f9 #ff79c6 #8be9fd #f8f8f2 #6272a4 #ff6e6e #69ff94 #ffffa5 #d6acff #ff92df #a4ffff #ffffff'],
+  'tokyo-night': ['Tokyo Night Neon', '#e6e8f5', '#00e5ff', '#040406', '#2c2c44', '#1a1a24 #ff4d6d #39ff88 #ffd23f #5c9dff #c77dff #00e5ff #c8cbe0 #4a4a5e #ff7a8f #7dffb0 #ffe27a #8ab8ff #dba8ff #6ff0ff #ffffff'],
+  'rose-pine': ['Rosé Pine', '#e0def4', '#524f67', '#e0def4', '#403d52', '#26233a #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4 #6e6a86 #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4'],
+  cyberpunk: ['Cyberpunk', '#eaf2ff', '#fcee0a', '#090912', '#3a3a6e', '#1b1b33 #ff2a6d #00ff9f #fcee0a #05d9e8 #d300c5 #00f0ff #c1cbe6 #3a3a6e #ff5c8a #5cffbe #fff35c #5ce8f2 #ff4df0 #7df9ff #ffffff'],
+};
+const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white', 'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite'];
+const termTheme = (name) => {
+  const [, foreground, cursor, cursorAccent, selectionBackground, ansi] = THEMES[name] || THEMES.catppuccin;
+  return { background: 'rgba(0,0,0,0)', foreground, cursor, cursorAccent, selectionBackground, selectionForeground: foreground, ...Object.fromEntries(ansi.split(' ').map((c, i) => [ANSI[i], c])) };
+};
+let theme = (desk && localStorage.getItem('workspace-theme')) || 'tokyo-night';
+function setTheme(name) {
+  theme = THEMES[name] ? name : 'tokyo-night';
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem('workspace-theme', theme);
+  for (const s of sessions.values()) if (s.term) s.term.options.theme = termTheme(theme);
+}
+if (desk) setTheme(theme); // switch in the quick switcher (⌘K, type "theme")
+// Your Rex terminal settings: JetBrainsMono Nerd Font Mono 18, steady block cursor; colours from the theme.
+const REX_TERM = { fontFamily: '"JetBrainsMono Nerd Font Mono", "JetBrains Mono", Menlo, monospace', fontSize: 18, cursorStyle: 'block', cursorBlink: false };
 
 // Your Rex keys for sessions: ⌘T new, ⌘W close, ⌘1–9 go to; Ctrl-S prefix: c new, h/l previous/next, 1–9, x or & close,
 // Ctrl-S again sends Ctrl-S. ⌘T and Ctrl-S c start Claude, the session this app is for.
@@ -368,8 +403,48 @@ function sessionKey(e) {
   return true;
 }
 // xterm asks before it handles a key: false means "not yours".
-const rexKeys = (e) => !(e.type === 'keydown' && !['Shift', 'Control', 'Meta', 'Alt'].includes(e.key) && sessionKey(e) && (e.preventDefault(), true));
-if (desk) addEventListener('keydown', (e) => { if (!e.target.closest?.('.term') && !['Shift', 'Control', 'Meta', 'Alt'].includes(e.key) && sessionKey(e)) e.preventDefault(); });
+const appKey = (e) => {
+  if (['Shift', 'Control', 'Meta', 'Alt'].includes(e.key)) return false;
+  if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'k' || e.key === 'p')) return palette(), true;
+  return desk ? sessionKey(e) : false;
+};
+const rexKeys = (e) => !(e.type === 'keydown' && appKey(e) && (e.preventDefault(), true));
+addEventListener('keydown', (e) => { if (!e.target.closest?.('.term') && appKey(e)) e.preventDefault(); });
+
+// ---------- quick switcher: ⌘K or ⌘P, as in Rex ----------
+let projectList = [];
+async function palette() {
+  if (document.querySelector('.palette')) return;
+  if (!projectList.length) projectList = (await api('api/projects')).projects;
+  const groups = Object.fromEntries(TABS);
+  const all = [{ name: '', label: 'Home', sub: 'all projects' }, ...projectList.map((p) => {
+    const running = [...sessions.values()].filter((s) => s.project === p.name && !s.exited).length;
+    return { p, name: p.name, label: pretty(p.name), sub: running ? `▶ ${running} running` : groups[p.group] || '' };
+  }), ...(desk ? Object.entries(THEMES).map(([k, [label]]) => ({ theme: k, name: 'theme ' + label, label: `Theme: ${label}`, sub: k === theme ? 'current' : '' })) : [])];
+  const dlg = document.createElement('dialog');
+  dlg.className = 'palette';
+  dlg.innerHTML = `<input type="text" placeholder="Go to project…" aria-label="Go to project" spellcheck="false" autocomplete="off">
+    <ul role="listbox"></ul><div class="hint"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></div>`;
+  document.body.append(dlg);
+  const input = dlg.querySelector('input'), ul = dlg.querySelector('ul');
+  let items = all, sel = 0;
+  const render = () => {
+    ul.innerHTML = items.map((it, i) => `<li role="option" data-i="${i}" aria-selected="${i === sel}">${it.p ? glyph(it.p) : `<span class="glyph">${it.theme ? '◐' : '⌂'}</span>`}${esc(it.label)}<span>${esc(it.sub)}</span></li>`).join('')
+      || '<li class="none">No project matches</li>';
+    ul.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  };
+  const go = (it) => { dlg.close(); if (it?.theme) setTheme(it.theme); else if (it) location.hash = it.name ? '#/p/' + encodeURIComponent(it.name) : '#/'; };
+  input.addEventListener('input', () => { const q = input.value.toLowerCase().replace(/\s+/g, ''); items = all.filter((it) => (it.label + it.name).toLowerCase().replace(/\s+/g, '').includes(q)); sel = 0; render(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1); render(); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(items[sel]); }
+  });
+  ul.addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) go(items[+li.dataset.i]); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // click outside
+  dlg.addEventListener('close', () => dlg.remove());
+  render();
+  dlg.showModal();
+}
 
 const refreshSessions = () => { const m = location.hash.match(/^#\/p\/(.+)$/); if (m) mountSessions(decodeURIComponent(m[1])); };
 
@@ -404,7 +479,7 @@ async function mountSessions(project, focus) {
   if (!slot) return; // re-rendered meanwhile
   if (!cur.term) {
     cur.el = document.createElement('div'); cur.el.className = 'term';
-    cur.term = new Terminal({ ...REX_TERM, scrollback: 5000, allowTransparency: true });
+    cur.term = new Terminal({ ...REX_TERM, theme: termTheme(theme), scrollback: 5000, allowTransparency: true });
     cur.term.attachCustomKeyEventHandler(rexKeys);
     cur.fit = new FitAddon.FitAddon(); cur.term.loadAddon(cur.fit);
     const id = cur.id;

@@ -9,8 +9,10 @@
   --ink2: #b4bac6;
   --muted: #7e8696;
   --h: 165;
-  --acc: oklch(0.8 0.13 var(--h));
-  --acc-dim: oklch(0.8 0.13 var(--h) / 0.14);
+  --acc-l: 0.8; --acc-c: 0.13; /* per-project accents: oklch(L C hue) */
+  --heat-h: 165; /* hue of the activity calendar and logo */
+  --acc: oklch(var(--acc-l) var(--acc-c) var(--h));
+  --acc-dim: oklch(var(--acc-l) var(--acc-c) var(--h) / 0.14);
   --ok: oklch(0.8 0.15 150);
   --warn: oklch(0.82 0.14 80);
   --bad: oklch(0.7 0.18 22);
@@ -21,24 +23,30 @@
   color-scheme: dark;
 }
 /* re-derive the accent wherever a hue is set, so each card gets its own colour */
-[style*="--h"] { --acc: oklch(0.8 0.13 var(--h)); --acc-dim: oklch(0.8 0.13 var(--h) / 0.14); }
+[style*="--h"] { --acc: oklch(var(--acc-l) var(--acc-c) var(--h)); --acc-dim: oklch(var(--acc-l) var(--acc-c) var(--h) / 0.14); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 6px; }
-::selection { background: oklch(0.8 0.13 var(--h) / .3); }
+::selection { background: color-mix(in oklab, var(--acc) 32%, transparent); color: var(--ink); }
+html { caret-color: var(--acc); accent-color: var(--acc); scrollbar-color: var(--line2) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+.stat b, .count, .when, .sha, .cal-foot { font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--mono); }
 
 /* ---------- top bar ---------- */
 .bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 16px; height: 54px; padding: 0 24px;
   background: color-mix(in oklab, var(--bg) 85%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 .logo { display: flex; align-items: center; gap: 9px; font: 700 15px var(--display); letter-spacing: -.01em; }
-.logo svg { width: 22px; height: 22px; color: oklch(0.82 0.13 165); }
+.logo svg { width: 22px; height: 22px; color: oklch(var(--acc-l) var(--acc-c) var(--heat-h)); }
 #crumbs { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 #crumbs b { color: var(--ink); font-weight: 600; }
 .live { margin-left: auto; display: flex; align-items: center; gap: 7px; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px oklch(0.8 0.15 150 / .18); }
+.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ok) 18%, transparent); }
 .live.ro::before { background: var(--muted); box-shadow: none; }
 .live.busy::before { background: var(--warn); animation: blink 1s infinite; }
 @keyframes blink { 50% { opacity: .3; } }
@@ -57,11 +65,11 @@ main { max-width: 1320px; margin: 0 auto; padding: 36px 24px 80px; }
 .ph .count { font: 500 12px var(--mono); color: var(--muted); }
 .ph .right { margin-left: auto; font: 500 12px var(--mono); color: var(--muted); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font: 500 11.5px var(--mono); background: var(--panel2); border: 1px solid var(--line); color: var(--ink2); white-space: nowrap; }
-.pill.warn { color: var(--warn); border-color: oklch(0.82 0.14 80 / .3); background: oklch(0.82 0.14 80 / .08); }
-.pill.bad { color: var(--bad); border-color: oklch(0.7 0.18 22 / .35); background: oklch(0.7 0.18 22 / .08); }
-.pill.ok { color: var(--ok); border-color: oklch(0.8 0.15 150 / .3); background: oklch(0.8 0.15 150 / .08); }
-.pill.info { color: var(--info); border-color: oklch(0.75 0.12 250 / .3); background: oklch(0.75 0.12 250 / .08); }
-.pill.acc { color: var(--acc); border-color: oklch(0.8 0.13 var(--h) / .3); background: var(--acc-dim); }
+.pill.warn { color: var(--warn); border-color: color-mix(in oklab, var(--warn) 30%, transparent); background: color-mix(in oklab, var(--warn) 8%, transparent); }
+.pill.bad { color: var(--bad); border-color: color-mix(in oklab, var(--bad) 35%, transparent); background: color-mix(in oklab, var(--bad) 8%, transparent); }
+.pill.ok { color: var(--ok); border-color: color-mix(in oklab, var(--ok) 30%, transparent); background: color-mix(in oklab, var(--ok) 8%, transparent); }
+.pill.info { color: var(--info); border-color: color-mix(in oklab, var(--info) 30%, transparent); background: color-mix(in oklab, var(--info) 8%, transparent); }
+.pill.acc { color: var(--acc); border-color: color-mix(in oklab, var(--acc) 30%, transparent); background: var(--acc-dim); }
 a.pill:hover { border-color: var(--line2); color: var(--ink); }
 .glyph { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; font: 700 18px var(--display); color: oklch(0.2 0.04 var(--h)); background: var(--acc); }
 img.glyph { object-fit: cover; background: var(--panel2); box-shadow: 0 0 0 1px rgba(255,255,255,.06); }
@@ -108,7 +116,7 @@ img.glyph { object-fit: cover; background: var(--panel2); box-shadow: 0 0 0 1px 
 .card .badges { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
 .spark svg { display: block; width: 100%; height: 34px; }
 
-.feed { position: sticky; top: 74px; }
+.feed { position: sticky; top: 74px; max-height: calc(100vh - 94px); overflow-y: auto; overscroll-behavior: contain; }
 .feed ol { list-style: none; margin: 0; padding: 0; }
 .feed li { display: grid; grid-template-columns: 10px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .feed li:first-child { border-top: 0; padding-top: 0; }
@@ -239,3 +247,87 @@ html.desktop body { background: var(--bg); }
 html.desktop .bar { padding-left: 92px; -webkit-app-region: drag; background: rgb(24 24 37 / .92); }
 html.desktop .bar a, html.desktop .bar button { -webkit-app-region: no-drag; }
 html.desktop .term-slot { background: rgb(30 30 46 / .55); padding: 12px 0 4px 14px; }
+
+/* quick switcher (⌘K / ⌘P) */
+.palette { width: min(560px, calc(100vw - 48px)); margin: 14vh auto auto; padding: 0; border: 1px solid var(--line2); border-radius: 14px;
+  background: var(--panel2); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .45), 0 2px 8px rgb(0 0 0 / .3); overflow: hidden; }
+.palette::backdrop { background: rgb(0 0 0 / .35); }
+.palette input { width: 100%; padding: 16px 18px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: 500 16px var(--sans); outline: none; }
+.palette input::placeholder { color: var(--muted); }
+.palette ul { list-style: none; margin: 0; padding: 6px; max-height: 52vh; overflow-y: auto; }
+.palette li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 9px; cursor: pointer; font-size: 14.5px; }
+.palette li .glyph { width: 26px; height: 26px; border-radius: 7px; font-size: 13px; }
+.palette li span { margin-left: auto; font: 500 12px var(--mono); color: var(--muted); }
+.palette li[aria-selected="true"] { background: color-mix(in oklab, var(--acc) 14%, transparent); }
+.palette li.none { color: var(--muted); cursor: default; }
+.palette kbd, .kbd { font: 500 11px var(--mono); color: var(--muted); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 5px; }
+.palette .hint { display: flex; gap: 14px; padding: 9px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+
+/* themes (desktop app; switch in ⌘K): each sets the UI tokens; the terminal palette follows in app.js */
+html.desktop { --acc-l: 0.8; --acc-c: 0.12; --heat-h: 150; }
+html.desktop[data-theme="dracula"] {
+  --bg: rgb(40 42 54 / .93); --panel: rgb(33 34 44 / .8); --panel2: #343746; --line: #343746; --line2: #4d5066;
+  --ink: #f8f8f2; --ink2: #dcdcf0; --muted: #a3aad6; --ok: #50fa7b; --warn: #f1fa8c; --bad: #ff5555; --info: #8be9fd;
+  --acc-l: 0.78; --acc-c: 0.15; --heat-h: 300; }
+html.desktop[data-theme="rose-pine"] {
+  --bg: rgb(25 23 36 / .93); --panel: rgb(31 29 46 / .8); --panel2: #26233a; --line: #26233a; --line2: #403d52;
+  --ink: #e0def4; --ink2: #c9c6e4; --muted: #908caa; --ok: #9ccfd8; --warn: #f6c177; --bad: #eb6f92; --info: #c4a7e7;
+  --acc-l: 0.8; --acc-c: 0.09; --heat-h: 15; }
+html.desktop[data-theme="cyberpunk"] {
+  --bg: rgb(9 9 18 / .95); --panel: rgb(16 16 30 / .85); --panel2: #1b1b33; --line: #23234a; --line2: #3a3a6e;
+  --ink: #eaf2ff; --ink2: #c1cbe6; --muted: #9196c4; --ok: #00ff9f; --warn: #fcee0a; --bad: #ff2a6d; --info: #05d9e8;
+  --acc-l: 0.84; --acc-c: 0.2; --heat-h: 195; }
+html.desktop[data-theme="cyberpunk"] h1 { letter-spacing: -.02em; text-transform: uppercase; }
+html.desktop[data-theme="cyberpunk"] .panel, html.desktop[data-theme="cyberpunk"] .card { border-radius: 4px; }
+
+/* icons: shown in the desktop app; the public site keeps its text-only look */
+.ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.stat .ic, .filters .ic { display: none; }
+.hello h1 em { font-style: normal; }
+html.desktop .filters .ic { display: inline-block; }
+html.desktop .filters button { display: inline-flex; align-items: center; gap: 7px; }
+html.desktop .hello .stats { display: flex; gap: 0; }
+html.desktop .hello .stat { display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; justify-content: start; padding: 8px 22px; background: none; border: 0; border-radius: 0; }
+html.desktop .hello .stat + .stat { border-left: 1px solid var(--line2); }
+html.desktop .hello .stat .ic { display: block; grid-row: span 2; width: 24px; height: 24px; color: var(--info); }
+html.desktop .hello .stat:nth-child(2) .ic { color: var(--bad); }
+html.desktop .hello .stat:nth-child(3) .ic { color: var(--warn); }
+html.desktop .hello .stat:nth-child(4) .ic { color: var(--acc); }
+
+/* Tokyo Night Neon (default): LED light on a pitch-black room. Neon is kept to edges and small marks;
+   the home activity panel is a rainbow strip, everything with a project colour glows in that colour. */
+html.desktop[data-theme="tokyo-night"] {
+  --bg: #040406; --panel: #0a0a0f; --panel2: #15151d; --line: #1c1c26; --line2: #2c2c3a;
+  --ink: #f3f4ff; --ink2: #bcc0d4; --muted: #8b90aa; --ok: #39ff88; --warn: #ffd23f; --bad: #ff8a00; --info: #00e5ff;
+  --acc-l: 0.74; --acc-c: 0.25; --heat-h: 200;
+  --heat-1: #10304a; --heat-2: #0b6688; --heat-3: #0aa3c4; --heat-4: #3fd2e6;
+  --led: linear-gradient(90deg, #ff2e4d, #ff8a00, #ffe600, #39ff88, #00e5ff, #6a5cff, #ff2bd6, #ff2e4d);
+  --glow: 0 0 10px -2px color-mix(in oklab, var(--acc) 70%, transparent), 0 0 32px -8px color-mix(in oklab, var(--acc) 45%, transparent), inset 0 0 18px -10px var(--acc);
+  background: var(--bg);
+}
+html.desktop[data-theme="tokyo-night"] body { background: var(--bg); }
+html.desktop[data-theme="tokyo-night"] .bar { background: rgb(4 4 6 / .92); border-bottom: 0; }
+html.desktop[data-theme="tokyo-night"] .bar::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--led); opacity: .45;
+  box-shadow: 0 0 12px rgb(255 46 77 / .5), 0 0 18px rgb(0 229 255 / .3); }
+/* the rainbow strip: gradient edge, its blurred halo behind, and an opaque fill over the halo */
+html.desktop[data-theme="tokyo-night"] .hello + .cal { position: relative; isolation: isolate; border: 2px solid transparent;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--led) border-box; }
+html.desktop[data-theme="tokyo-night"] .hello + .cal::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; background: var(--led); filter: blur(14px); opacity: .45; z-index: -1; }
+html.desktop[data-theme="tokyo-night"] .hello + .cal::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: var(--panel); z-index: -1; }
+html.desktop[data-theme="tokyo-night"] .cal rect.top { filter: drop-shadow(0 0 3px color-mix(in oklab, var(--heat-4) 60%, transparent)); }
+/* single-colour LEDs in the project's colour */
+html.desktop[data-theme="tokyo-night"] :is(.card, .sessions, .tiles + .cal) { border: 2px solid var(--acc); background: #08080c; box-shadow: var(--glow); }
+html.desktop[data-theme="tokyo-night"] .card::before { display: none; }
+html.desktop[data-theme="tokyo-night"] .card:hover { transform: none; background: #08080c;
+  box-shadow: 0 0 14px 0 color-mix(in oklab, var(--acc) 80%, transparent), 0 0 44px -6px color-mix(in oklab, var(--acc) 55%, transparent), inset 0 0 22px -10px var(--acc); }
+html.desktop[data-theme="tokyo-night"] .sessions:focus-within { box-shadow: 0 0 14px 0 color-mix(in oklab, var(--acc) 75%, transparent), 0 0 48px -8px color-mix(in oklab, var(--acc) 50%, transparent), inset 0 0 22px -10px var(--acc); }
+html.desktop[data-theme="tokyo-night"] .term-slot { background: #000; }
+html.desktop[data-theme="tokyo-night"] .feed { border: 2px solid #ff2bd6; background: #08080c; box-shadow: 0 0 10px -2px rgb(255 43 214 / .7), 0 0 32px -8px rgb(255 43 214 / .4); }
+html.desktop[data-theme="tokyo-night"] .hello h1 em { font-style: italic; color: #c9a3ff; text-shadow: 0 0 18px rgb(177 120 255 / .35); }
+html.desktop[data-theme="tokyo-night"] .avatar { background: conic-gradient(from 200deg, #00e5ff, #6a5cff, #b178ff, #00e5ff); box-shadow: 0 0 16px rgb(106 92 255 / .3); }
+html.desktop[data-theme="tokyo-night"] .hello .stat.warn b { color: var(--ink); } /* the icon carries the colour here */
+html.desktop[data-theme="tokyo-night"] .hello .stat .ic { filter: drop-shadow(0 0 6px currentColor); }
+html.desktop[data-theme="tokyo-night"] .hello .stat:nth-child(4) .ic { color: #ff2bd6; }
+html.desktop[data-theme="tokyo-night"] .filters button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding: 6px 10px 8px; }
+html.desktop[data-theme="tokyo-night"] .filters button.on { background: none; color: #fff; border-bottom-color: #00e5ff; box-shadow: 0 10px 14px -10px #00e5ff; }
+html.desktop[data-theme="tokyo-night"] .filters button.on .ic { color: #00e5ff; filter: drop-shadow(0 0 5px #00e5ff); }
