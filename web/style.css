@@ -477,18 +477,22 @@ html.sess-full .bar { -webkit-app-region: no-drag; }
 @keyframes breathe { 50% { opacity: .35; } }
 .stab-add { width: 28px; height: 28px; border-radius: 9px; border: 1px dashed var(--line2); background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
 .stab-add:hover { color: var(--ink); border-color: var(--acc); border-style: solid; }
-.proj-switch { anchor-name: --proj; display: inline-flex; align-items: center; gap: 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--ink); font: 700 18px var(--display); padding: 3px 12px 3px 4px; cursor: pointer; }
-.proj-switch::after { content: "▾"; color: var(--muted); font-size: 12px; }
+.proj-switch { anchor-name: --proj; display: inline-flex; align-items: center; gap: 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--ink); font: 700 17px var(--display); letter-spacing: -.01em; padding: 4px 10px 4px 4px; cursor: pointer; transition: background .15s, border-color .15s; }
+.proj-switch .glyph { width: 28px; height: 28px; border-radius: 8px; font-size: 14px; }
+.proj-switch::after { content: ""; width: 6px; height: 6px; margin: -3px 2px 0 2px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .15s; }
 .proj-switch:hover, .proj-switch:has(+ :popover-open) { border-color: var(--line2); background: var(--panel2); }
+.proj-switch:has(+ :popover-open)::after { transform: rotate(-135deg); margin-top: 3px; }
 .proj-switch:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-.proj-menu { position-anchor: --proj; top: anchor(bottom); left: anchor(left); margin: 6px 0 0; min-width: max(260px, anchor-size(width)); padding: 6px; border: 1px solid var(--line2); border-radius: 14px;
-  background: var(--panel2); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .45), 0 2px 8px rgb(0 0 0 / .3); }
-.proj-menu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: 500 14.5px var(--sans); text-align: left; cursor: pointer; }
-.proj-menu button .glyph { flex: none; width: 26px; height: 26px; border-radius: 7px; font-size: 13px; }
-.proj-menu b { font-weight: 600; }
-.proj-menu em { margin-left: auto; padding-left: 16px; font: 500 12px var(--mono); font-style: normal; color: var(--muted); }
-.proj-menu button:hover, .proj-menu button:focus-visible { background: color-mix(in oklab, var(--acc) 14%, transparent); outline: none; }
-.proj-menu button[aria-current="true"] b { color: var(--acc); }
+.proj-menu { position-anchor: --proj; top: anchor(bottom); left: anchor(left); margin: 8px 0 0; width: 280px; padding: 6px; border: 1px solid var(--line2); border-radius: 12px;
+  background: var(--panel2); color: var(--ink); box-shadow: 0 20px 50px rgb(0 0 0 / .5), 0 2px 8px rgb(0 0 0 / .3); }
+.proj-menu::before { content: "Open sessions"; display: block; padding: 6px 10px 6px; font: 600 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.proj-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px 6px 6px; border: 0; border-radius: 8px; background: none; color: var(--ink2); font: 500 14px var(--sans); text-align: left; cursor: pointer; }
+.proj-menu button .glyph { width: 26px; height: 26px; border-radius: 7px; font-size: 13px; }
+.proj-menu b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.proj-menu em { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--line); font: 500 11px var(--mono); font-style: normal; color: var(--muted); }
+.proj-menu button:hover, .proj-menu button:focus-visible { background: color-mix(in oklab, var(--ink) 7%, transparent); color: var(--ink); outline: none; }
+.proj-menu button[aria-current="true"] { background: var(--acc-dim); color: var(--ink); }
+.proj-menu button[aria-current="true"] em { background: color-mix(in oklab, var(--acc) 22%, transparent); color: var(--acc); }
 .sess-empty { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--muted); }
 .sess-empty p { margin: 0; }
 /* home: every running session, the ones waiting for you first */
