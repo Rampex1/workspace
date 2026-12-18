@@ -323,11 +323,8 @@ async function project(name, reuse) {
     return `<li style="--th:${hh}"><details${openRuns.has(r.id) ? ' open' : ''} data-run="${esc(r.id)}"><summary title="${label}${r.agent === 'orchestrate' ? ` (${TOOL_NAMES[r.via][0]})` : ''}"><i></i>
       <b>${esc(r.title || r.prompt.split('\n')[0])}</b><span class="meta" title="Last active">${rel(r.end)}</span></summary>
       <div class="run-detail">
-        ${r.commits.length ? `<h4>Commits</h4><ul class="mini">${r.commits.map((c) => `<li><code>${esc(c.sha)}</code> ${esc(c.msg)}</li>`).join('')}</ul>` : ''}
-        ${r.changed.length ? `<h4>Files it edited</h4><ul class="mini files">${r.changed.map((f) => `<li><code>${esc(f)}</code></li>`).join('')}</ul>` : ''}
-        ${!r.commits.length && !r.changed.length ? '<p class="none">No commits, and no files edited with an edit tool (it may have only read, answered, or changed files through the shell).</p>' : ''}
-        ${r.reply ? `<h4>Its last message</h4><div class="reply md">${renderMd(r.reply, p.name, '', p.repo)}</div>` : ''}
-        <p class="first"><b>You asked:</b> ${esc(r.prompt)}</p>
+        <h4>You asked</h4><p class="first">${esc(r.prompt)}</p>
+        ${r.reply ? `<h4>Its last message</h4><div class="reply md">${renderMd(r.reply, p.name, '', p.repo)}</div>` : '<p class="none">No reply.</p>'}
         ${desk && r.agent !== 'orchestrate' && r.id ? `<button type="button" class="resume" data-resume="${esc(r.id)}" data-tool="${r.agent}" data-sub="${esc(r.sub || '')}">${icon('play')}Resume in ${label}</button>` : ''}
       </div></details></li>`;
   };

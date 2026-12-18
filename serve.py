@@ -149,11 +149,6 @@ def _prompt(text):
     return None if not t or t.startswith(("<", "# AGENTS.md", "Caveat:", "[Request interrupted", "This session is being continued")) else t
 
 
-EDIT_NAMES = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
-EDIT_TOOL = re.compile(r'"name":"(?:Edit|Write|MultiEdit|NotebookEdit)"')
-PATCH_FILE = re.compile(r"\*\*\* (?:Update|Add|Delete) File: ([^\n`'\"\\]+)")
-
-
 def _role_title(t):
     """A title for one of the orchestrator's agents, from the role and the goal in its prompt."""
     def after(head):
@@ -186,15 +181,11 @@ def _summary(f, read):
 
 def _claude(f):
     first = last = title = prompt = cwd = branch = reply = None
-    n, headless, changed = 0, False, []
+    n, headless = 0, False
     with open(f, errors="replace") as fh:
         for line in fh:
             if '"type":"assistant"' in line and not '"isSidechain":true' in line:
-                if '"tool_use"' in line and EDIT_TOOL.search(line):
-                    for x in json.loads(line).get("message", {}).get("content") or []:
-                        if x.get("type") == "tool_use" and x.get("name") in EDIT_NAMES:
-                            changed.append((x.get("input") or {}).get("file_path") or (x.get("input") or {}).get("notebook_path"))
-                elif '"type":"text"' in line:
+                if '"type":"text"' in line:
                     reply = line  # parsed once, at the end: the agent's last word
                 continue
             if '"ai-title"' not in line and '"type":"user"' not in line:  # skip the bulk without parsing it
@@ -218,12 +209,12 @@ def _claude(f):
                 headless = headless or d.get("entrypoint") == "sdk-cli"  # `claude -p`: one of the orchestrator's agents
     if reply:
         reply = " ".join(x.get("text", "") for x in json.loads(reply).get("message", {}).get("content") or [] if x.get("type") == "text")
-    return n and {"changed": changed, "reply": reply, "agent": "orchestrate" if headless else "claude", "via": "claude", "id": f.stem, "title": (headless and _role_title(prompt)) or title, "prompt": prompt[:400], "prompts": n, "at": first, "end": last, "cwd": cwd, "branch": branch}
+    return n and {"reply": reply, "agent": "orchestrate" if headless else "claude", "via": "claude", "id": f.stem, "title": (headless and _role_title(prompt)) or title, "prompt": prompt[:1500], "prompts": n, "at": first, "end": last, "cwd": cwd, "branch": branch}
 
 
 def _codex(f):
     first = last = prompt = cwd = sid = branch = reply = None
-    n, headless, changed = 0, False, []
+    n, headless = 0, False
     with open(f, errors="replace") as fh:
         for line in fh:
             d = json.loads(line)
@@ -234,28 +225,13 @@ def _codex(f):
                 if isinstance(pl.get("source"), dict):
                     return None  # Codex's own sub-agents (guardian reviews), not a run of yours
                 headless = pl.get("originator") == "codex_exec"  # `codex exec`: one of the orchestrator's agents
-            elif d.get("type") == "response_item" and pl.get("type") in ("custom_tool_call", "function_call"):
-                changed += PATCH_FILE.findall(str(pl.get("input") or pl.get("arguments") or ""))
             elif d.get("type") == "response_item" and pl.get("type") == "message" and pl.get("role") == "assistant":
                 reply = " ".join(x.get("text", "") for x in pl.get("content") or [] if x.get("type") == "output_text") or reply
             elif d.get("type") == "response_item" and pl.get("type") == "message" and pl.get("role") == "user":
                 for t in filter(None, (_prompt(x.get("text")) for x in pl.get("content") or [] if x.get("type") == "input_text")):
                     n += 1
                     prompt, first = prompt or t, first or d.get("timestamp")
-    return n and {"changed": changed, "reply": reply, "agent": "orchestrate" if headless else "codex", "via": "codex", "id": sid, "title": headless and _role_title(prompt) or None, "prompt": prompt[:400], "prompts": n, "at": first, "end": last, "cwd": cwd, "branch": branch}
-
-
-_commit_cache = {}
-
-
-def _run_commits(cwd, start, end):
-    """Commits made in this checkout while the run was going (a minute of slack at the end)."""
-    key = (cwd, start, end)
-    if key not in _commit_cache and start and end:
-        ts = lambda x: int(datetime.fromisoformat(x.replace("Z", "+00:00")).timestamp())
-        out = git(Path(cwd), "log", "--all", "--no-merges", f"--since=@{ts(start)}", f"--until=@{ts(end) + 60}", "-n", "20", "--format=%h\x1f%s")
-        _commit_cache[key] = [dict(zip(("sha", "msg"), c.split("\x1f"))) for c in out.splitlines()]
-    return _commit_cache.get(key, [])
+    return n and {"reply": reply, "agent": "orchestrate" if headless else "codex", "via": "codex", "id": sid, "title": headless and _role_title(prompt) or None, "prompt": prompt[:1500], "prompts": n, "at": first, "end": last, "cwd": cwd, "branch": branch}
 
 
 def _codex_meta_cwd(f):
@@ -286,11 +262,7 @@ def agent_runs(p, limit=40):
             r = dict(r, title=r["title"] or names.get(r["id"]))
             cwd = r.pop("cwd")
             r["sub"] = cwd[len(root) + 1:] or None  # a worktree or subfolder, if not the project itself
-            rel = lambda x: x[len(cwd) + 1:] if x.startswith(cwd + "/") else x[len(root) + 1:] if x.startswith(root + "/") else x
-            r["changed"] = list(dict.fromkeys(rel(x.strip()) for x in r["changed"] if x))[:40]
             r["reply"] = (r["reply"] or "").strip()[:1200] or None
-            r["changed"] = [x.replace(str(Path.home()), "~") for x in r["changed"]]
-            r["commits"] = _run_commits(cwd if Path(cwd).is_dir() else root, r["at"], r["end"])
             out.append(r)
             if len(out) == limit:
                 break
