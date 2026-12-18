@@ -622,7 +622,11 @@ const appKey = (e) => {
   return false;
 };
 const rexKeys = (e) => !(e.type === 'keydown' && appKey(e) && (e.preventDefault(), true));
-addEventListener('keydown', (e) => { if (!e.target.closest?.('.term') && appKey(e)) e.preventDefault(); });
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('.term')) return; // the terminal's keys go through rexKeys; its Esc stays the agent's (interrupt, rewind)
+  if (e.key === 'Escape' && fullSessions && !e.target.closest?.('input, textarea, dialog')) return toggleFull(false);
+  if (appKey(e)) e.preventDefault();
+});
 
 // ---------- quick switcher: ⌘K or ⌘P, as in Rex ----------
 let projectList = [];
@@ -691,7 +695,7 @@ async function mountSessions(project, focus) {
   box.innerHTML = `<div class="ph"><h2>${fullSessions ? switcher : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
     const hh = TOOL_NAMES[s.tool][1];
     return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}" title="Double-click to rename"><i></i>${esc(s.name)}${s.bell ? icon('bell') : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
-  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${VOICE && desk.listen ? `<button type="button" class="mic-btn" aria-pressed="${listening}" title="${listening ? 'Listening: start with a tab\'s name (&quot;Claude 2, run the tests&quot;). Click to stop' : 'Listen: say a tab\'s name, then what it should do'}">${icon('mic')}</button>` : ''}${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
+  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${VOICE && desk.listen ? `<button type="button" class="mic-btn" aria-pressed="${listening}" title="${listening ? 'Listening: start with a tab\'s name (&quot;Claude 2, run the tests&quot;). Click to stop' : 'Listen: say a tab\'s name, then what it should do'}">${icon('mic')}</button>` : ''}${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z, ⌘⇧F, or Esc outside the terminal)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
   box.querySelector('.full-btn').addEventListener('click', () => toggleFull());
   box.querySelector('.mic-btn')?.addEventListener('click', () => listen(!listening));
   box.querySelector('.stab-add').addEventListener('click', () => newSession(project, 'shell'));
