@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('desktop', {
   kill: (id) => ipcRenderer.send('pty:kill', id),
   bell: (id, on, title) => ipcRenderer.invoke('pty:bell', id, on, title),
   name: (id, name, title) => ipcRenderer.send('pty:name', id, name, title),
+  call: (id, on) => ipcRenderer.send('pty:call', id, on),
   full: (on) => ipcRenderer.send('win:full', on),
   onData: (fn) => ipcRenderer.on('pty:data', (_, id, d) => fn(id, d)),
   onExit: (fn) => ipcRenderer.on('pty:exit', (_, id) => fn(id)),

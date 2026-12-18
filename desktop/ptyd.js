@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const { spawn } = require('child_process');
 const pty = require('node-pty');
 
 const SOCK = process.argv[2];
@@ -22,6 +23,15 @@ const unbell = (s) => { s.bell = false; fs.rmSync(bellFile(s), { force: true });
 // read what you call it ("Claude 3"). `title` is your own name for it, kept here so it survives an app restart.
 const NAMES = path.join(os.homedir(), '.workspace', 'sessions');
 const nameFile = (s) => path.join(NAMES, s.key);
+// The bell for Codex and the orchestrator, which have no Stop hook like Claude's: "finished" on your phone when the
+// tab goes quiet. ponytail: one-way, no Continue button or replies (Claude's notify-phone.sh has them).
+const ping = (s) => {
+  let title = s.project;
+  try { title = fs.readFileSync(bellFile(s), 'utf8').trim() || title; } catch {}
+  spawn('/bin/sh', ['-c', '. "$HOME/.claude/telegram.env" 2>/dev/null && [ -n "$TELEGRAM_TOKEN" ] && curl -s -m 20 -o /dev/null '
+    + '"https://api.telegram.org/bot$TELEGRAM_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$1"',
+    'ping', `✅ ${title} finished`], { stdio: 'ignore', detached: true }).unref();
+};
 const forget = (s) => { unbell(s); fs.rmSync(nameFile(s), { force: true }); };
 
 const sessions = new Map(); // id → { id, project, tool, proc, buf, exited, state, lastOut, lastIn }
@@ -69,7 +79,10 @@ const ops = {
 };
 
 setInterval(() => {
-  for (const s of sessions.values()) if (s.state === 'working' && Date.now() - s.lastOut > QUIET) setState(s, 'waiting');
+  for (const s of sessions.values()) if (s.state === 'working' && Date.now() - s.lastOut > QUIET) {
+    setState(s, 'waiting');
+    if (s.bell && s.tool !== 'claude') ping(s); // Claude's own Stop hook messages it
+  }
   const live = [...sessions.values()].some((s) => !s.exited);
   if (live || clients.size) idleSince = Date.now();
   else if (Date.now() - idleSince > 60_000) process.exit(0);

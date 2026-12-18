@@ -76,6 +76,7 @@ const NAMES = { claude: 'Claude', codex: 'Codex', orchestrate: 'Orchestrator' };
 const pretty = (n) => n.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-_\s]+/).map((w) => w[0]?.toUpperCase() + w.slice(1)).join(' ');
 function waiting(id, s) {
   if (win?.isFocused() && viewing === id) return; // you're looking at it
+  if (s.onCall) return; // on a voice call: its voice tells you
   s.unseen = true;
   if (!Notification.isSupported()) return;
   const n = new Notification({ title: pretty(s.project), body: `${NAMES[s.tool] || 'The agent'} is waiting for you`, silent: false });
@@ -121,6 +122,7 @@ ipcMain.handle('pty:list', async (e) => {
   return list.map((s) => ({ ...s, unseen: meta.get(s.id)?.unseen || false }));
 });
 ipcMain.on('pty:write', (e, id, data) => { if (ours(e)) tell('write', { id, data }); });
+ipcMain.on('pty:call', (e, id, on) => { const s = ours(e) && meta.get(id); if (s) s.onCall = !!on; });
 ipcMain.on('pty:name', (e, id, name, title) => { if (ours(e)) tell('name', { id, name: String(name), title: String(title || '') }); });
 ipcMain.on('pty:resize', (e, id, cols, rows) => { if (ours(e)) tell('resize', { id, cols, rows }); });
 ipcMain.on('pty:kill', (e, id) => { if (!ours(e)) return; tell('kill', { id }); meta.delete(id); badge(); });
