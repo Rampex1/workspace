@@ -200,6 +200,17 @@ function badges(p) {
 const lastAt = (p) => p.recent?.[0]?.at || '';
 const needsYou = (p) => p.group !== 'archive' && (p.dirty || p.ahead || p.behind || p.prs || p.ci?.conclusion === 'failure');
 
+// Warm every project page once, so opening one is instant (the server takes seconds to build one the first time). From
+// home it runs behind the loading screen, moving its bar, for 6 s at most; from a project page it runs behind that page.
+let warming = null;
+function warmAll(data) {
+  if (!warming) {
+    let done = 0; const step = () => window.bootProgress?.(0.15 + 0.85 * ++done / data.projects.length); // the loading bar
+    window.bootProgress?.(0.15);
+    warming = Promise.allSettled(data.projects.map((p) => cached('api/project/' + encodeURIComponent(p.name)).finally(step)));
+  }
+  return Promise.race([warming, new Promise((r) => setTimeout(r, 6000))]);
+}
 async function home(refetch = true, partial = false) { // tab clicks: data in hand, projects column only
   crumbs.innerHTML = '';
   renderPins();
@@ -209,12 +220,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
   projectList = data.projects;
   // Warm every project page once, behind the loading screen, so opening one is instant too (they take the server
   // seconds to build). ponytail: 6 s at most, then home shows anyway and a slow page finishes behind it.
-  if (!home.warmed) {
-    home.warmed = true;
-    let done = 0; const step = () => window.bootProgress?.(0.15 + 0.85 * ++done / data.projects.length); // the loading bar
-    window.bootProgress?.(0.15);
-    await Promise.race([Promise.allSettled(data.projects.map((p) => cached('api/project/' + encodeURIComponent(p.name)).finally(step))), new Promise((r) => setTimeout(r, 6000))]);
-  }
+  await warmAll(data);
   const ps = data.projects.sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
   const all = {};
   const by = {};
@@ -920,7 +926,11 @@ async function route(keepScroll) {
   const y = scrollY;
   if (!keepScroll) expanded.clear();
   try {
-    if (m) { if (!cache.has('api/projects')) await cached('api/projects').catch(() => {}); await project(decodeURIComponent(m[1])); } // its colour needs the list
+    if (m) { // its colour needs the list; the other pages warm behind it
+      if (!cache.has('api/projects')) await cached('api/projects').catch(() => {});
+      await project(decodeURIComponent(m[1]));
+      if (cache.has('api/projects')) warmAll(cache.get('api/projects'));
+    }
     else { document.documentElement.style.removeProperty('--h'); await home(); }
   } catch (e) {
     app.innerHTML = `<div class="empty">Couldn't read that: ${esc(e.message)}. ${owner ? ' Is <code>python3 serve.py</code> still running?' : ''}</div>`;

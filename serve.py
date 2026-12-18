@@ -475,6 +475,32 @@ def cached_listing(fresh=False):
     return data if data is not None and not fresh else rebuild()
 
 
+_details = {}  # name → {"at", "data", "busy"}
+
+
+def cached_detail(name, fresh=False):
+    """A project page as cached_listing does the listing: the last one at once, rebuilt behind when older than 10 s,
+    one rebuild at a time per project. Building one runs git and gh for seconds, and every click asked for a new one,
+    so clicking around queued them up and a page could wait on them. fresh=True (refresh) waits for a new one."""
+    def rebuild():
+        try:
+            data = detail(ROOT / name)
+        except Exception:
+            with _lock:
+                _details[name]["busy"] = False
+            raise
+        with _lock:
+            _details[name].update(at=time.time(), data=data, busy=False)
+        return data
+    with _lock:
+        d = _details.setdefault(name, {"at": 0.0, "data": None, "busy": False})
+        data = d["data"]
+        if data is not None and not fresh and time.time() - d["at"] > 10 and not d["busy"]:
+            d["busy"] = True
+            threading.Thread(target=rebuild, daemon=True).start()
+    return data if data is not None and not fresh else rebuild()
+
+
 NEW_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
 
@@ -710,7 +736,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json(cached_listing(fresh="fresh" in urlparse(self.path).query))
         if path.startswith("/api/project/"):
             name = path.split("/", 3)[3]
-            return self.json(detail(ROOT / name)) if name in names else self.send_error(404)
+            if name not in names:
+                return self.send_error(404)
+            return self.json(cached_detail(name, fresh="fresh" in urlparse(self.path).query))
         if path.startswith("/raw/"):  # images referenced by READMEs
             name, _, rel = path[5:].partition("/")
             if name in names:
