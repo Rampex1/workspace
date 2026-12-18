@@ -501,6 +501,29 @@ def cached_detail(name, fresh=False):
     return data if data is not None and not fresh else rebuild()
 
 
+SHA = re.compile(r"[0-9a-f]{4,40}")
+PATCH_CAP = 3_000_000  # characters of diff sent to the page; a vendored or generated blob past that is cut
+
+
+def commit_view(p, sha):
+    """One commit for the review page: who, when, its message, parents, the branches and tags that hold it, and its
+    diff against its first parent (a merge shows what it brought in), renames found."""
+    meta = git(p, "show", "-s", "--format=%H%x1f%P%x1f%an%x1f%aI%x1f%cn%x1f%cI%x1f%s%x1f%b", sha, "--").split("\x1f")
+    if len(meta) < 8:
+        return None
+    full = meta[0].strip()
+    patch = sh(p, "git", "show", "--format=", "--patch", "-M", "--diff-merges=first-parent", "--no-color", "--no-ext-diff", full, timeout=30)
+    names = lambda *a: [b for b in git(p, *a, "--contains", full).split() if not b.endswith("/HEAD")]
+    remote = git(p, "remote", "get-url", "origin").strip()
+    return {
+        "sha": full, "parents": meta[1].split(), "author": meta[2], "at": meta[3], "committer": meta[4], "committed": meta[5],
+        "subject": meta[6], "body": meta[7].strip(), "repo": repo_of(remote),
+        "branches": names("branch", "--format=%(refname:short)"), "pushed": bool(names("branch", "-r", "--format=%(refname:short)")),
+        "tags": names("tag"),
+        "patch": patch[:PATCH_CAP], "cut": len(patch) > PATCH_CAP,
+    }
+
+
 NEW_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
 
@@ -739,6 +762,10 @@ class Handler(SimpleHTTPRequestHandler):
             if name not in names:
                 return self.send_error(404)
             return self.json(cached_detail(name, fresh="fresh" in urlparse(self.path).query))
+        if path.startswith("/api/commit/"):  # /api/commit/<project>/<sha>: the commit review page
+            name, _, sha = path[12:].partition("/")
+            view = commit_view(ROOT / name, sha) if name in names and SHA.fullmatch(sha) else None
+            return self.json(view) if view else self.send_error(404)
         if path.startswith("/raw/"):  # images referenced by READMEs
             name, _, rel = path[5:].partition("/")
             if name in names:

@@ -1,6 +1,6 @@
 # Workspace
 
-A live, local dashboard of every project in `~/Documents/GitHub`. It shows activity calendars, branches, uncommitted work, unpushed commits, PRs, CI, STATUS/README docs and the orchestrator's runs from `.orchestrate/`.
+A live, local dashboard of every project in `~/Documents/GitHub`. It shows activity calendars, branches, uncommitted work, unpushed commits, PRs, CI, STATUS/README docs and the orchestrator's runs from `.orchestrate/`. Click a commit's sha (in Recent commits or on a project page) to review it: its message, author, date, parents, the branches and tags that hold it, whether it's pushed, and its diff file by file, with line numbers (big files and lockfiles start folded). The public snapshot has no diffs, so there a sha opens GitHub.
 
 ```sh
 python3 serve.py   # → http://localhost:4747

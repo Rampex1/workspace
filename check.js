@@ -1,12 +1,12 @@
 // Renders a snapshot's home page and first project page with a stub DOM, as a visitor sees them; exits 1 on any error.
 // python3 serve.py --publish runs it and won't push a snapshot that fails. Usage: node check.js SNAPSHOT_DIR
 const fs = require('fs');
-const el = () => ({ dataset: {}, classList: { add() {}, remove() {} }, querySelectorAll: () => [], addEventListener() {}, style: { setProperty() {}, removeProperty() {} }, set innerHTML(v) { this.html = v; }, get innerHTML() { return this.html; } });
+const el = () => ({ dataset: {}, classList: { add() {}, remove() {} }, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, style: { setProperty() {}, removeProperty() {} }, set innerHTML(v) { this.html = v; }, get innerHTML() { return this.html; } });
 const els = {}; globalThis.document = { getElementById: (id) => (els[id] ||= el()), documentElement: el(), title: '' };
 globalThis.location = { hostname: 'rampex1.github.io', search: '', hash: '' };
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.addEventListener = () => {}; globalThis.scrollTo = () => {}; globalThis.scrollY = 0;
-globalThis.window = globalThis;
+globalThis.window = globalThis; globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 const dir = process.argv[2];
 globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(dir + '/' + u.split('?')[0], 'utf8')) });
 eval(fs.readFileSync(dir + '/app.js', 'utf8') + ';globalThis.home=home;globalThis.project=project;globalThis.addressed=addressed;');

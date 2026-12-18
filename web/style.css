@@ -636,3 +636,48 @@ html.sess-full .bar { -webkit-app-region: no-drag; }
 .p-grid .commits .sha { font-size: 12.5px; }
 .p-grid .commits .day { color: color-mix(in oklab, var(--acc) 70%, var(--muted)); }
 .p-grid .list { font-size: 13.5px; }
+
+/* commit review page */
+.c-hero { margin: 6px 0 22px; }
+.c-hero .back { font: 500 13px var(--mono); color: var(--muted); text-decoration: none; }
+.c-hero .back:hover { color: var(--acc); }
+.c-hero h1 { margin: 10px 0 12px; font: 700 clamp(22px, 2.6vw, 32px)/1.2 var(--display); max-width: 1000px; }
+.c-body { margin: 0 0 14px; max-width: 900px; white-space: pre-wrap; font: 13px/1.6 var(--mono); color: var(--ink2); }
+.c-hero .pill a { color: var(--acc); text-decoration: none; }
+.commit-page button.pill { cursor: pointer; background: none; font: inherit; color: inherit; }
+.commit-page button.pill:hover { border-color: var(--acc); color: var(--ink); }
+.commit-page .a { color: var(--ok); font-weight: 600; }
+.commit-page .d { color: var(--bad); font-weight: 600; }
+.dstat { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font: 500 12px var(--mono); }
+.dbar { display: inline-flex; gap: 2px; }
+.dbar i { width: 7px; height: 7px; border-radius: 1.5px; background: var(--line2); }
+.dbar i.a { background: var(--ok); } .dbar i.d { background: var(--bad); }
+.dtoc li { align-items: center; }
+.dtoc a { color: var(--ink2); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtoc a:hover { color: var(--acc); }
+.dnote { padding: 12px 16px; color: var(--muted); font-size: 13px; }
+.dfile { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; scroll-margin-top: 80px; }
+.dfile summary { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; background: var(--panel2); border-bottom: 1px solid var(--line); list-style: none; }
+.dfile summary::-webkit-details-marker { display: none; }
+.dfile summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+.dfile[open] summary::before { transform: rotate(90deg); }
+.dfile:not([open]) summary { border-bottom: 0; }
+.dfile .path { font: 500 13px var(--mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dfile .copy { border: 1px solid var(--line2); border-radius: 6px; background: none; color: var(--muted); font: 11px var(--sans); padding: 2px 7px; cursor: pointer; }
+.dfile .copy:hover { color: var(--ink); border-color: var(--acc); }
+.dscroll { overflow-x: auto; }
+.diff { width: 100%; border-collapse: collapse; font: 12.5px/1.55 var(--mono); tab-size: 4; }
+.diff td { padding: 0 10px; vertical-align: top; }
+.diff .ln { width: 1%; min-width: 44px; text-align: right; color: var(--muted); opacity: .7; user-select: none; white-space: nowrap; }
+.diff .code { white-space: pre; color: var(--ink2); }
+.diff .sign { display: inline-block; width: 1.4ch; user-select: none; color: var(--muted); }
+.diff tr.add { background: color-mix(in oklab, var(--ok) 11%, transparent); }
+.diff tr.add .code, .diff tr.add .sign { color: var(--ink); }
+.diff tr.add .ln { background: color-mix(in oklab, var(--ok) 9%, transparent); }
+.diff tr.del { background: color-mix(in oklab, var(--bad) 11%, transparent); }
+.diff tr.del .code, .diff tr.del .sign { color: var(--ink); }
+.diff tr.del .ln { background: color-mix(in oklab, var(--bad) 9%, transparent); }
+.diff tr.hunk td { padding: 4px 10px; color: var(--info); background: color-mix(in oklab, var(--info) 7%, transparent); }
+.diff tr.note td { color: var(--muted); font-style: italic; }
+.feed .sha a, .list .sha a { color: inherit; text-decoration: none; }
+.feed .sha a:hover, .list .sha a:hover { color: var(--acc); text-decoration: underline; }

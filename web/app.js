@@ -156,7 +156,10 @@ async function cached(path, onNew) {
   if (hit) next.catch(() => {}); // a failed background refresh keeps the page as it is
   return hit || next;
 }
-const onHome = () => !location.hash.startsWith('#/p/');
+const onHome = () => !/^#\/[pc]\//.test(location.hash);
+// A commit's sha opens its review page here; the read-only snapshot has no diffs, so there it goes to GitHub.
+const commitLink = (name, repo, sha) => owner ? `<a href="#/c/${encodeURIComponent(name)}/${esc(sha)}" title="Review this commit">${esc(sha)}</a>`
+  : repo ? `<a href="https://github.com/${esc(repo)}/commit/${esc(sha)}" target="_blank" rel="noopener">${esc(sha)}</a>` : esc(sha);
 
 // Recent commits as a timeline: grouped by day, each on its project's rail with the project's logo. Each reads
 // project, then the message as written, then its sha and time.
@@ -173,7 +176,7 @@ function feedHtml(feed, ps) {
       return `<li class="c${same ? ' same' : ''}" style="--h:${hue(c.p)}" data-p="${esc(c.p)}"><span class="node">${same ? '<b></b>' : p ? glyph(p) : '<b></b>'}</span><div>
         <a class="repo" href="#/p/${encodeURIComponent(c.p)}">${esc(pretty(c.p))}</a>
         <div class="msg">${esc(c.msg)}</div>
-        <div class="meta"><span class="sha">${esc(c.sha)}</span><time datetime="${esc(c.at)}">${when}</time></div></div></li>`;
+        <div class="meta"><span class="sha">${commitLink(c.p, p?.repo, c.sha)}</span><time datetime="${esc(c.at)}">${when}</time></div></div></li>`;
     }).join('')).join('');
 }
 
@@ -370,7 +373,7 @@ async function project(name, reuse) {
       commits += `<li class="day">${diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' })}</li>`;
     }
     const refs = (c.refs || '').split(', ').filter(Boolean).map((r) => r.replace('HEAD -> ', '')).filter((r) => !r.startsWith('origin/HEAD')).slice(0, 3);
-    commits += `<li class="c"><span class="sha">${p.repo ? `<a href="https://github.com/${esc(p.repo)}/commit/${esc(c.sha)}" target="_blank" rel="noopener">${esc(c.sha)}</a>` : esc(c.sha)}</span>
+    commits += `<li class="c"><span class="sha">${commitLink(p.name, p.repo, c.sha)}</span>
       <span>${esc(c.msg)}${refs.length ? `<span class="refs">${refs.map((r) => `<span class="pill ${r.startsWith('origin/') ? '' : 'acc'}">${esc(r)}</span>`).join('')}</span>` : ''}</span>
       <span class="who">${(c.by || [c.author]).filter(Boolean).map(face).join('')}</span><span class="when">${d.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })}</span></li>`;
   }
@@ -927,13 +930,103 @@ function closePin() {
   location.hash = next ? '#/p/' + encodeURIComponent(next) : '#/';
 }
 
+// ---------- commit ----------
+// A unified diff → files of hunks of lines, each line with its old and new number.
+function parseDiff(patch) {
+  return patch.split(/^diff --git /m).slice(1).map((chunk) => {
+    const lines = chunk.split('\n'), head = lines[0], f = { hunks: [], add: 0, del: 0, status: 'M' };
+    const [, a, b] = head.match(/^a\/(.*) b\/(.*)$/) || [, head, head];
+    f.old = a; f.path = b;
+    let i = 1, hunk = null, o = 0, n = 0;
+    for (; i < lines.length && !lines[i].startsWith('@@'); i++) {
+      const l = lines[i];
+      if (l.startsWith('new file')) f.status = 'A';
+      else if (l.startsWith('deleted file')) f.status = 'D';
+      else if (l.startsWith('rename from ')) { f.old = l.slice(12); f.status = 'R'; }
+      else if (l.startsWith('rename to ')) f.path = l.slice(10);
+      else if (l.startsWith('Binary files')) f.binary = true;
+      else if (l.startsWith('--- a/')) f.old = l.slice(6);
+      else if (l.startsWith('+++ b/')) f.path = l.slice(6);
+    }
+    for (; i < lines.length; i++) {
+      const l = lines[i], m = l.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)/);
+      if (m) { o = +m[1]; n = +m[2]; f.hunks.push(hunk = { head: l, rows: [] }); continue; }
+      if (!hunk || (l === '' && i === lines.length - 1)) continue;
+      const t = l[0], text = l.slice(1);
+      if (t === '+') { hunk.rows.push(['add', '', n++, text]); f.add++; }
+      else if (t === '-') { hunk.rows.push(['del', o++, '', text]); f.del++; }
+      else if (t === '\\') hunk.rows.push(['note', '', '', l]);
+      else hunk.rows.push(['ctx', o++, n++, text]);
+    }
+    return f;
+  });
+}
+
+const BIG = 400; // changed lines past which a file starts folded, as GitHub does
+const LOCKS = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|poetry\.lock|uv\.lock|Gemfile\.lock|go\.sum)$/;
+async function commitPage(name, sha) {
+  const c = await cached(`api/commit/${encodeURIComponent(name)}/${sha}`);
+  if (app.querySelector(`.commit-page[data-sha="${c.sha}"]`)) return; // a commit never changes: keep its folds and place
+  document.documentElement.style.setProperty('--h', hue(name));
+  crumbs.innerHTML = `<span>/</span><a href="#/p/${encodeURIComponent(name)}">${esc(pretty(name))}</a><span>/</span><b class="mono">${esc(c.sha.slice(0, 7))}</b>`;
+  renderPins();
+  document.title = `${c.subject} · ${pretty(name)}`;
+  const files = parseDiff(c.patch), add = files.reduce((t, f) => t + f.add, 0), del = files.reduce((t, f) => t + f.del, 0);
+  const bar = (a, d) => { const t = a + d || 1, g = Math.round(5 * a / t), r = a + d ? Math.round(5 * d / t) : 0;
+    return `<span class="dbar">${'<i class="a"></i>'.repeat(g)}${'<i class="d"></i>'.repeat(r)}${'<i></i>'.repeat(Math.max(0, 5 - g - r))}</span>`; };
+  const STAT = { A: ['added', 'ok'], D: ['deleted', 'bad'], R: ['renamed', 'info'], M: ['modified', 'warn'] };
+  const when = new Date(c.at);
+  const fileHtml = (f, i) => {
+    const big = f.add + f.del > BIG || LOCKS.test(f.path);
+    const rows = f.hunks.map((h) => `<tr class="hunk"><td colspan="3">${esc(h.head)}</td></tr>`
+      + h.rows.map(([t, o, n, text]) => `<tr class="${t}"><td class="ln">${o}</td><td class="ln">${n}</td><td class="code">${t === 'note' ? esc(text) : `<span class="sign">${t === 'add' ? '+' : t === 'del' ? '−' : ' '}</span>${esc(text)}`}</td></tr>`).join('')).join('');
+    return `<details class="dfile" id="f${i}"${big ? '' : ' open'}>
+      <summary><span class="pill ${STAT[f.status][1]}" title="${STAT[f.status][0]}">${f.status}</span>
+        <span class="path">${f.status === 'R' ? `${esc(f.old)} → ` : ''}${esc(f.path)}</span>
+        <span class="dstat"><b class="a">+${f.add}</b><b class="d">−${f.del}</b>${bar(f.add, f.del)}</span>
+        <button type="button" class="copy" data-copy="${esc(f.path)}" title="Copy the path">copy path</button></summary>
+      ${f.binary ? '<div class="dnote">Binary file, not shown</div>' : !f.hunks.length ? `<div class="dnote">${f.status === 'R' ? 'Renamed, no changes inside' : 'No changes to show (mode change or empty file)'}</div>`
+        : `<div class="dscroll"><table class="diff">${rows}</table></div>`}
+    </details>`;
+  };
+  app.innerHTML = `<div class="fade-in commit-page" data-sha="${c.sha}" style="--h:${hue(name)}">
+    <header class="c-hero">
+      <a class="back" href="#/p/${encodeURIComponent(name)}">← ${esc(pretty(name))}</a>
+      <h1>${esc(c.subject)}</h1>
+      ${c.body ? `<pre class="c-body">${esc(c.body)}</pre>` : ''}
+      <div class="chips">
+        <span class="pill">${esc(c.author)}${c.committer && c.committer !== c.author ? ` · committed by ${esc(c.committer)}` : ''}</span>
+        <span class="pill" title="${esc(when.toString())}">${when.toLocaleString('en', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${rel(c.at)}</span>
+        <button type="button" class="pill mono copy" data-copy="${esc(c.sha)}" title="Copy the full sha">${esc(c.sha.slice(0, 12))} ⧉</button>
+        ${c.parents.length ? `<span class="pill">${c.parents.length > 1 ? 'merge of ' : 'parent '}${c.parents.map((x) => `<a class="mono" href="#/c/${encodeURIComponent(name)}/${x}">${x.slice(0, 7)}</a>`).join(' + ')}</span>` : '<span class="pill">first commit</span>'}
+        ${c.branches.map((b) => `<span class="pill acc">⎇ ${esc(b)}</span>`).join('')}
+        ${c.tags.map((t) => `<span class="pill info">${esc(t)}</span>`).join('')}
+        <span class="pill ${c.pushed ? 'ok' : 'warn'}">${c.pushed ? 'pushed' : 'not pushed'}</span>
+        ${c.repo && c.pushed ? `<a class="pill acc" href="https://github.com/${esc(c.repo)}/commit/${c.sha}" target="_blank" rel="noopener">↗ GitHub</a>` : ''}
+      </div>
+    </header>
+    <section class="panel">
+      <div class="ph"><h2>${files.length} file${files.length === 1 ? '' : 's'} changed</h2><span class="count"><b class="a">+${add}</b> <b class="d">−${del}</b></span>
+        <span class="right"><button type="button" class="pill" data-fold="1">Expand all</button> <button type="button" class="pill" data-fold="0">Collapse all</button></span></div>
+      <ul class="list dtoc">${files.map((f, i) => `<li><span class="pill ${STAT[f.status][1]}">${f.status}</span><a class="grow mono" href="#f${i}" data-jump="${i}">${esc(f.path)}</a><span class="dstat"><b class="a">+${f.add}</b><b class="d">−${f.del}</b>${bar(f.add, f.del)}</span></li>`).join('')}</ul>
+      ${c.cut ? '<div class="dnote">This diff is very large: the end of it is cut off here. GitHub has the rest.</div>' : ''}
+    </section>
+    ${files.map(fileHtml).join('')}
+  </div>`;
+  app.querySelectorAll('[data-fold]').forEach((b) => b.addEventListener('click', () => app.querySelectorAll('.dfile').forEach((d) => d.open = b.dataset.fold === '1')));
+  app.querySelectorAll('[data-jump]').forEach((a) => a.addEventListener('click', (e) => { // in-page jump: the hash is the route
+    e.preventDefault(); const d = document.getElementById('f' + a.dataset.jump); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+  app.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); navigator.clipboard.writeText(b.dataset.copy); toast('Copied ' + b.dataset.copy); }));
+}
+
 // ---------- router ----------
 async function route(keepScroll) {
-  const m = location.hash.match(/^#\/p\/(.+)$/);
+  const m = location.hash.match(/^#\/p\/(.+)$/), cm = location.hash.match(/^#\/c\/([^/]+)\/([0-9a-f]{4,40})$/);
   const y = scrollY;
   if (!keepScroll) expanded.clear();
   try {
-    if (m) { // its colour needs the list; the other pages warm behind it
+    if (cm) await commitPage(decodeURIComponent(cm[1]), cm[2]);
+    else if (m) { // its colour needs the list; the other pages warm behind it
       if (!cache.has('api/projects')) await cached('api/projects').catch(() => {});
       await project(decodeURIComponent(m[1]));
       if (cache.has('api/projects')) warmAll(cache.get('api/projects'));
