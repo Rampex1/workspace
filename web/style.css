@@ -194,22 +194,28 @@ button.pill:hover { border-color: var(--line2); color: var(--ink); }
 .tabs button { padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 13.5px; font-weight: 600; cursor: pointer; margin-bottom: -1px; }
 .tabs button.on { color: var(--ink); border-bottom-color: var(--acc); }
 .tabs .path { margin-left: auto; align-self: center; font: 500 11.5px var(--mono); color: var(--muted); }
-.md { font-size: 14.5px; color: var(--ink2); max-height: 720px; overflow: auto; padding-right: 6px; }
-.md h1, .md h2, .md h3, .md h4 { color: var(--ink); font-family: var(--display); letter-spacing: -.015em; margin: 1.4em 0 .5em; line-height: 1.2; }
-.md h1 { font-size: 26px; margin-top: 0; } .md h2 { font-size: 20px; } .md h3 { font-size: 16px; }
-.md p, .md ul, .md ol { margin: 0 0 .9em; }
-.md li { margin: .2em 0; }
-.md a { color: var(--acc); }
-.md strong { color: var(--ink); }
-.md code { font: 500 .86em var(--mono); background: var(--panel2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 5px; color: var(--ink); }
-.md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow: auto; }
-.md pre code { background: none; border: 0; padding: 0; }
-.md table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 0 0 1em; display: block; overflow-x: auto; }
-.md th, .md td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.md th { color: var(--muted); font: 600 11.5px var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.md { font-size: 15px; line-height: 1.65; color: color-mix(in oklab, var(--ink) 82%, var(--ink2)); max-height: 720px; overflow: auto; padding-right: 6px; }
+.md h1, .md h2, .md h3, .md h4 { color: var(--ink); font-family: var(--display); letter-spacing: -.015em; margin: 1.6em 0 .6em; line-height: 1.25; }
+.md h1 { font-size: 28px; margin-top: 0; } .md h2 { font-size: 21px; } .md h3 { font-size: 16.5px; color: var(--acc); }
+.md h1, .md h2 { padding-bottom: .3em; border-bottom: 1px solid var(--line2); } /* GitHub's heading rules */
+.md p, .md ul, .md ol { margin: 0 0 1em; }
+.md ul, .md ol { padding-left: 1.6em; }
+.md li { margin: .25em 0; }
+.md li::marker { color: var(--acc); }
+.md a { color: var(--acc); text-decoration: none; border-bottom: 1px solid color-mix(in oklab, var(--acc) 35%, transparent); }
+.md a:hover { border-bottom-color: var(--acc); }
+.md strong { color: var(--ink); font-weight: 650; }
+.md code { font: 500 .86em var(--mono); background: var(--acc-dim); padding: 2px 6px; border-radius: 5px; color: var(--ink); }
+.md pre { background: var(--panel2); border: 1px solid var(--line2); border-left: 3px solid color-mix(in oklab, var(--acc) 60%, transparent); border-radius: 10px; padding: 14px 16px; overflow: auto; line-height: 1.55; }
+.md pre code { background: none; border: 0; padding: 0; color: var(--ink2); }
+.md table { border-collapse: collapse; font-size: 13.5px; margin: 0 0 1.2em; display: block; overflow-x: auto; }
+.md th, .md td { text-align: left; padding: 8px 12px; border: 1px solid var(--line2); vertical-align: top; }
+.md th { color: var(--ink); background: var(--panel2); font-weight: 650; }
+.md tr:nth-child(even) td { background: color-mix(in oklab, var(--panel2) 50%, transparent); }
 .md img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); }
-.md blockquote { margin: 0 0 1em; padding: 4px 16px; border-left: 3px solid var(--line2); color: var(--muted); }
-.md hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
+.md blockquote { margin: 0 0 1em; padding: 6px 16px; border-left: 3px solid var(--acc); background: var(--acc-dim); border-radius: 0 8px 8px 0; color: var(--ink2); }
+.md blockquote > :last-child { margin-bottom: 0; }
+.md hr { border: 0; border-top: 1px solid var(--line2); margin: 1.8em 0; }
 
 .runs { display: flex; flex-direction: column; gap: 12px; }
 .run { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--panel2); }
