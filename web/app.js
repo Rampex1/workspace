@@ -22,7 +22,16 @@ const ACRONYMS = { ai: 'AI', yt: 'YT', modelspec: 'ModelSpec', api: 'API', ui: '
 const pretty = (n) => n.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-_\s]+/).filter(Boolean)
   .map((w) => ACRONYMS[w.toLowerCase()] || w[0].toUpperCase() + w.slice(1)).join(' ');
 const glyph = (p) => p.logo ? `<img class="glyph" src="${esc(base + p.logo)}" alt="">` : `<span class="glyph">${esc(p.name[0].toUpperCase())}</span>`;
-const hue = (name) => { let h = 5381; for (const c of name) h = (h * 33) ^ c.charCodeAt(0); return Math.abs(h * 137) % 360; };
+// A project's colour: a point on one cyan → blue → violet → magenta gradient (the theme's neon), so any two side by
+// side go together; the whole wheel gave yellow next to lime next to pink. Projects are spread evenly along it by
+// their place in the alphabet (golden-ratio steps, so names next to each other still differ); a name not in the
+// list yet falls back to a hash. ponytail: adding a project can shift others' colours a little.
+const hue = (name) => {
+  const names = (cache.get('api/projects')?.projects || []).map((p) => p.name).sort((a, b) => a.localeCompare(b));
+  let i = names.indexOf(name);
+  if (i < 0) { i = 2166136261; for (const c of name) i = Math.imul(i ^ c.charCodeAt(0), 16777619); i >>>= 0; }
+  return Math.round(195 + 140 * ((i * 0.618034) % 1));
+};
 const acc = (h, a = 1) => `oklch(var(--acc-l) var(--acc-c) ${h} / ${a})`; // h: a hue, or 'var(--heat-h)'
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const DAY = 864e5;
@@ -890,7 +899,7 @@ async function route(keepScroll) {
   const y = scrollY;
   if (!keepScroll) expanded.clear();
   try {
-    if (m) await project(decodeURIComponent(m[1]));
+    if (m) { if (!cache.has('api/projects')) await cached('api/projects').catch(() => {}); await project(decodeURIComponent(m[1])); } // its colour needs the list
     else { document.documentElement.style.removeProperty('--h'); await home(); }
   } catch (e) {
     app.innerHTML = `<div class="empty">Couldn't read that: ${esc(e.message)}. ${owner ? ' Is <code>python3 serve.py</code> still running?' : ''}</div>`;
