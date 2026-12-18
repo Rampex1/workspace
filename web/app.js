@@ -40,6 +40,7 @@ const ICONS = {
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
   upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  play: '<path d="M6 4l14 8-14 8z"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
@@ -284,7 +285,7 @@ function capped(items, n, render, id) {
   const list = (open ? items : items.slice(0, n)).map(render).join('');
   return list + (items.length > n ? `<li style="border:0;padding:0"><button class="more" data-more="${id}" type="button">${open ? 'show less' : `show all ${items.length}`}</button></li>` : '');
 }
-const expanded = new Set();
+const expanded = new Set(), openRuns = new Set();
 
 let cur = null;
 async function project(name, reuse) {
@@ -317,12 +318,22 @@ async function project(name, reuse) {
   }
 
   const runs = p.runs || [];
-  const agentHtml = (r) => {
+  const agentHtml = (r, k) => {
     const [label, hh] = TOOL_NAMES[r.agent], mins = Math.round((new Date(r.end) - new Date(r.at)) / 60000);
-    return `<li style="--th:${hh}"><i></i><div class="grow"><b>${esc(r.title || r.prompt.split('\n')[0])}</b>
-      <span class="q" title="${esc(r.prompt)}">${esc(r.title && r.agent !== 'orchestrate' ? r.prompt.replace(/\s+/g, ' ') : '')}</span></div>
-      <span class="meta">${label}${r.agent === 'orchestrate' ? ` (${TOOL_NAMES[r.via][0]})` : ''} · ${r.prompts} prompt${r.prompts > 1 ? 's' : ''}${mins >= 1 ? ` · ${mins < 60 ? mins + 'm' : (mins / 60).toFixed(mins < 600 ? 1 : 0) + 'h'}` : ''}${r.sub ? ` · ${esc(r.sub)}` : ''}<br>${rel(r.at)}</span></li>`;
+    const did = [r.commits.length && `${r.commits.length} commit${r.commits.length > 1 ? 's' : ''}`, r.changed.length && `${r.changed.length} file${r.changed.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+    return `<li style="--th:${hh}"><details${openRuns.has(r.id) ? ' open' : ''} data-run="${esc(r.id)}"><summary><i></i><div class="grow"><b>${esc(r.title || r.prompt.split('\n')[0])}</b>
+      <span class="q">${esc(r.title && r.agent !== 'orchestrate' ? r.prompt.replace(/\s+/g, ' ') : '')}</span></div>
+      <span class="meta">${label}${r.agent === 'orchestrate' ? ` (${TOOL_NAMES[r.via][0]})` : ''} · ${r.prompts} prompt${r.prompts > 1 ? 's' : ''}${mins >= 1 ? ` · ${mins < 60 ? mins + 'm' : (mins / 60).toFixed(mins < 600 ? 1 : 0) + 'h'}` : ''}${r.sub ? ` · ${esc(r.sub)}` : ''}<br>${did ? `<em>${did}</em> · ` : ''}${rel(r.at)}</span></summary>
+      <div class="run-detail">
+        ${r.commits.length ? `<h4>Commits</h4><ul class="mini">${r.commits.map((c) => `<li><code>${esc(c.sha)}</code> ${esc(c.msg)}</li>`).join('')}</ul>` : ''}
+        ${r.changed.length ? `<h4>Files it edited</h4><ul class="mini files">${r.changed.map((f) => `<li><code>${esc(f)}</code></li>`).join('')}</ul>` : ''}
+        ${!did ? '<p class="none">No commits, and no files edited with an edit tool (it may have only read, answered, or changed files through the shell).</p>' : ''}
+        ${r.reply ? `<h4>Its last message</h4><div class="reply md">${renderMd(r.reply, p.name, '', p.repo)}</div>` : ''}
+        <p class="first"><b>You asked:</b> ${esc(r.prompt)}</p>
+        ${desk && r.agent !== 'orchestrate' && r.id ? `<button type="button" class="resume" data-resume="${esc(r.id)}" data-tool="${r.agent}" data-sub="${esc(r.sub || '')}">${icon('play')}Resume in ${label}</button>` : ''}
+      </div></details></li>`;
   };
+
   const runHtml = (r) => {
     const ok = r.tasks.filter((t) => t.status === 'success').length;
     return `<div class="run"><div class="run-head"><b>${esc(r.name)}</b><span class="pill">${ok}/${r.tasks.length} done</span><span class="when" title="${esc(r.at)}">${rel(r.at)}</span></div>
@@ -405,6 +416,8 @@ async function project(name, reuse) {
     const t = document.createElement('span'); t.className = a.className; t.textContent = a.classList.contains('pill') && !a.classList.contains('acc') ? '🔒 private repo' : a.textContent; a.replaceWith(t); });
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { docTab[name] = b.dataset.tab; project(name, true); }));
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
+  app.querySelectorAll('details[data-run]').forEach((d) => d.addEventListener('toggle', () => (d.open ? openRuns.add(d.dataset.run) : openRuns.delete(d.dataset.run))));
+  app.querySelectorAll('[data-resume]').forEach((b) => b.addEventListener('click', () => newSession(p.name, b.dataset.tool, { resume: b.dataset.resume, sub: b.dataset.sub })));
   app.querySelectorAll('[data-locked]').forEach((b) => b.addEventListener('click', () => toast('Read-only: sessions only start in the owner\u2019s desktop app')));
   if (desk) mountSessions(p.name, typing);
 }
@@ -534,9 +547,9 @@ async function palette() {
 
 const refreshSessions = () => { const m = location.hash.match(/^#\/p\/(.+)$/); if (m) mountSessions(decodeURIComponent(m[1])); };
 
-async function newSession(project, tool) {
+async function newSession(project, tool, opts) {
   try {
-    const s = await desk.spawn(project, tool);
+    const s = await desk.spawn(project, tool, opts);
     sessions.set(s.id, { ...s, pending: '' });
     activeSession[project] = s.id;
     mountSessions(project, true);

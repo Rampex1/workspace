@@ -29,15 +29,19 @@ const send = (...a) => { if (win && !win.isDestroyed()) win.webContents.send(...
 // Only the dashboard page may drive sessions.
 const ours = (e) => e.senderFrame?.url.startsWith(URL);
 
-ipcMain.handle('pty:spawn', (e, project, tool) => {
-  const cwd = path.join(ROOT, String(project));
-  if (!ours(e) || !(tool in TOOLS) || path.dirname(cwd) !== ROOT || project.startsWith('.') || !fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory())
+const RESUME = { claude: (id) => `claude --resume ${id}`, codex: (id) => `codex resume ${id}` }; // reopen a past run by its session id
+ipcMain.handle('pty:spawn', (e, project, tool, opts = {}) => {
+  const home = path.join(ROOT, String(project));
+  const cwd = opts.sub ? path.resolve(home, String(opts.sub)) : home; // a past run's worktree or subfolder
+  if (!ours(e) || !(tool in TOOLS) || path.dirname(home) !== ROOT || project.startsWith('.') || !(cwd === home || cwd.startsWith(home + path.sep))
+    || (opts.resume && !(tool in RESUME && /^[A-Za-z0-9-]{8,64}$/.test(opts.resume))) || !fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory())
     throw new Error('bad session request');
   const proc = pty.spawn(SHELL, ['-l'], { name: 'xterm-256color', cwd, cols: 100, rows: 30, env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' } });
   const s = { id: nextId++, project, tool, proc, buf: '', exited: false };
   proc.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); send('pty:data', s.id, d); });
   proc.onExit(() => { s.exited = true; send('pty:exit', s.id); });
-  if (TOOLS[tool]) proc.write(TOOLS[tool] + '\r'); // typed into the shell, so the session outlives the tool
+  const cmd = opts.resume ? RESUME[tool](opts.resume) : TOOLS[tool];
+  if (cmd) proc.write(cmd + '\r'); // typed into the shell, so the session outlives the tool
   sessions.set(s.id, s);
   return { id: s.id, project, tool, exited: false };
 });
