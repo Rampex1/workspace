@@ -10,7 +10,7 @@ Read-only and local-only: the server binds to 127.0.0.1 and refuses requests fro
 
 ## Public snapshot
 
-Every commit runs `.githooks/pre-commit` (enable once with `git config core.hooksPath .githooks`), which writes `docs/`: a read-only snapshot of the **public** GitHub repos only, served by GitHub Pages. Private repos, and any repo whose visibility `gh` can't confirm, are left out, and home-folder paths become `~`. Visitors can browse it but get no launch buttons. To use the buttons from the public page, open it once with `?owner` while `serve.py` runs on your machine. The page then reads from and launches through `localhost:4747`. `?owner=0` turns that off. Or just use `http://localhost:4747`.
+`python3 serve.py --publish` writes a read-only snapshot of the **public** GitHub repos and pushes it to the `gh-pages` branch, which GitHub Pages serves. It skips the push when nothing changed. Private repos, and any repo whose visibility `gh` can't confirm, are left out, and home-folder paths become `~`. The desktop app runs it on start and every 10 minutes, so the site follows this machine. It's built in a temp folder, so `master` and your working tree are never touched. Visitors can browse the site but get no buttons. To use the buttons from the public page, open it once with `?owner` while `serve.py` runs on your machine (`?owner=0` turns that off), or just use `http://localhost:4747`.
 
 ## Desktop app
 

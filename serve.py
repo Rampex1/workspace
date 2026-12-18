@@ -7,16 +7,19 @@ Reads git, the orchestrator's .orchestrate/ runs, STATUS/README files and `gh` (
 Its one action, POST /api/launch, opens Claude, Codex or the orchestrator in a Rex tab in a project folder.
 Binds to 127.0.0.1, rejects foreign Host headers, and only answers its own page's Origin and the public snapshot's (PAGES).
 
-    python3 serve.py --export docs   # read-only snapshot of the public repos, for GitHub Pages (run by .githooks/pre-commit)
+    python3 serve.py --export DIR    # read-only snapshot of the public repos into DIR
+    python3 serve.py --publish       # export, and push it to the gh-pages branch (GitHub Pages) if it changed
 """
 import json
 import os
 import re
+import hashlib
 import shutil
 import subprocess
 import time
 from collections import Counter
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -294,13 +297,13 @@ def export(out):
     data = listing()
     del data["root"]
     data["projects"] = [p for p in data["projects"] if p.get("public")]
-    data["exported"] = datetime.now().astimezone().isoformat(timespec="minutes")
     with ThreadPoolExecutor(8) as pool:
         details = list(pool.map(lambda p: detail(ROOT / p["name"]), data["projects"]))
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(HERE / "web", out)
     (out / ".nojekyll").touch()  # serve api/ files as they are
-    v = datetime.now().strftime("%Y%m%d%H%M%S")  # Pages caches files 10 min: a new name per export gets past that
+    # Pages caches files 10 min: a new name whenever they change gets past that (and same files → same snapshot)
+    v = hashlib.sha1((HERE / "web" / "app.js").read_bytes() + (HERE / "web" / "style.css").read_bytes()).hexdigest()[:10]
     index = out / "index.html"
     index.write_text(read(index).replace('href="style.css"', f'href="style.css?v={v}"').replace('src="app.js"', f'src="app.js?v={v}"'))
     (out / "api" / "project").mkdir(parents=True)
@@ -313,6 +316,27 @@ def export(out):
             (out / p["logo"]).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / p["logo"][4:], out / p["logo"])
     print(f"Exported {len(details)} public projects → {out}")
+
+
+def publish():
+    """Push the snapshot as the one commit of the gh-pages branch, which Pages serves; skip it if nothing changed.
+    Built in a temp folder, so this repo's working tree, index and history are never touched."""
+    url = git(HERE, "remote", "get-url", "origin").strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        site = Path(tmp) / "site"
+        export(site)
+        run = lambda *a: subprocess.run(["git", *a], cwd=site, check=True, capture_output=True, text=True).stdout.strip()
+        run("init", "-q")
+        run("add", "-A")
+        try:
+            run("fetch", "-q", "--depth", "1", url, "gh-pages")
+            if run("rev-parse", "FETCH_HEAD^{tree}") == run("write-tree"):
+                return print("Snapshot unchanged, nothing to publish")
+        except subprocess.CalledProcessError:
+            pass  # no gh-pages yet
+        run("commit", "-q", "--no-verify", "-m", "Snapshot")
+        run("push", "-q", "--force", url, "HEAD:gh-pages")  # a deploy branch: only ever the latest snapshot
+        print("Published snapshot to gh-pages")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -389,7 +413,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--export"]:
-        sys.exit(export(sys.argv[2] if len(sys.argv) > 2 else HERE / "docs"))
+    if sys.argv[1:2] == ["--export"] and len(sys.argv) > 2:
+        sys.exit(export(sys.argv[2]))
+    if sys.argv[1:2] == ["--publish"]:
+        sys.exit(publish())
     print(f"Workspace → http://localhost:{PORT}  (reading {ROOT})")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

@@ -115,7 +115,7 @@ async function home() {
   crumbs.innerHTML = '';
   document.title = 'Workspace';
   const data = await api('api/projects');
-  if (data.exported) live.title = `Snapshot of public repos, ${new Date(data.exported).toLocaleString('en')}`;
+  if (!owner) live.title = 'A snapshot of the public repos';
   const ps = data.projects.sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
   const all = {};
   const by = {};

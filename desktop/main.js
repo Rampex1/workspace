@@ -13,7 +13,7 @@ const SHELL = process.env.SHELL || '/bin/zsh';
 const TOOLS = { claude: 'claude', codex: 'codex', orchestrate: 'orchestrate', shell: '' }; // tool → command typed into a login shell
 const MAX_BUF = 200_000; // scrollback kept per session, replayed after a page reload
 
-let win, server;
+let win, server, publishing;
 const sessions = new Map(); // id → { id, project, tool, proc, buf, exited }
 let nextId = 1;
 
@@ -46,8 +46,17 @@ ipcMain.on('pty:write', (e, id, data) => { if (ours(e)) sessions.get(id)?.proc.w
 ipcMain.on('pty:resize', (e, id, cols, rows) => { const s = sessions.get(id); if (ours(e) && s && !s.exited && cols > 0 && rows > 0) s.proc.resize(cols, rows); });
 ipcMain.on('pty:kill', (e, id) => { const s = sessions.get(id); if (!ours(e) || !s) return; if (!s.exited) s.proc.kill(); sessions.delete(id); });
 
+// Keeps the public site in step with this machine: serve.py --publish pushes the snapshot only when it changed.
+function publish() {
+  if (publishing) return;
+  publishing = spawn(SHELL, ['-lc', 'exec python3 serve.py --publish'], { cwd: HERE, stdio: 'inherit' });
+  publishing.on('exit', () => (publishing = null));
+}
+
 app.whenReady().then(async () => {
   await startServer();
+  publish();
+  setInterval(publish, 10 * 60_000); // ponytail: a 10-min poll; publish on specific events (new project, commit) if that's too slow
   win = new BrowserWindow({
     width: 1440, height: 920, title: 'Workspace',
     // Rex/Ghostty feel: inset traffic lights over the page's own header, translucent blurred window.
