@@ -523,7 +523,9 @@ const load = (url) => new Promise((ok, fail) => {
 });
 // ponytail: xterm from the CDN like marked; vendor it if the app must work offline.
 const xterm = desk && Promise.all(['https://cdn.jsdelivr.net/npm/@xterm/xterm@5/css/xterm.min.css', 'https://cdn.jsdelivr.net/npm/@xterm/xterm@5/lib/xterm.min.js',
-  'https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0/lib/addon-fit.min.js'].map(load));
+  'https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0/lib/addon-fit.min.js', 'https://cdn.jsdelivr.net/npm/@xterm/addon-unicode11@0/lib/addon-unicode11.min.js'].map(load)
+  // the font in before a terminal measures its cells: measured on a fallback, text drifts and leaves stray characters
+  .concat(document.fonts.load('18px "JetBrains Mono"').catch(() => {})));
 if (desk) {
   desk.onData((id, d) => { const s = sessions.get(id); if (s) s.term ? s.term.write(d) : (s.pending += d); });
   desk.onExit((id) => { const s = sessions.get(id); if (!s) return; s.exited = true; s.term?.write('\r\n\x1b[2m[session ended]\x1b[0m\r\n'); refreshSessions(); });
@@ -783,7 +785,10 @@ async function mountSessions(project, focus) {
   if (!slot) return; // re-rendered meanwhile
   if (!cur.term) {
     cur.el = document.createElement('div'); cur.el.className = 'term';
-    cur.term = new Terminal({ ...REX_TERM, theme: termTheme(theme), scrollback: 5000, allowTransparency: true });
+    cur.term = new Terminal({ ...REX_TERM, theme: termTheme(theme), scrollback: 5000, allowTransparency: true, allowProposedApi: true });
+    // Unicode 11 widths, as Claude Code and Codex count them: with xterm's older table, symbols like ⏵ took the wrong
+    // width, so status lines drifted, dropping letters and leaving stray ones behind.
+    cur.term.loadAddon(new Unicode11Addon.Unicode11Addon()); cur.term.unicode.activeVersion = '11';
     cur.term.attachCustomKeyEventHandler(rexKeys);
     cur.term.onSelectionChange(() => { const t = cur.term.getSelection(); if (t) navigator.clipboard.writeText(t).catch(() => {}); }); // copy on select, as in Rex
     cur.fit = new FitAddon.FitAddon(); cur.term.loadAddon(cur.fit);

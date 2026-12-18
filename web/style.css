@@ -327,10 +327,16 @@ html.app .filters button { display: inline-flex; align-items: center; gap: 7px; 
 html.app .hello .stats { display: flex; gap: 0; }
 html.app .hello .stat { display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; justify-content: start; padding: 8px 22px; background: none; border: 0; border-radius: 0; }
 html.app .hello .stat + .stat { border-left: 1px solid var(--line2); }
-html.app .hello .stat .ic { display: block; grid-row: span 2; width: 24px; height: 24px; color: var(--info); }
-html.app .hello .stat:nth-child(2) .ic { color: var(--bad); }
-html.app .hello .stat:nth-child(3) .ic { color: var(--warn); }
-html.app .hello .stat:nth-child(4) .ic { color: var(--acc); }
+html.app .hello .stat { --sc: var(--info); } html.app .hello .stat:nth-child(2) { --sc: var(--bad); }
+html.app .hello .stat:nth-child(3) { --sc: var(--warn); } html.app .hello .stat:nth-child(4) { --sc: var(--acc); }
+html.app .hello .stat .ic { display: block; grid-row: span 2; width: 24px; height: 24px; color: var(--sc); }
+/* hovering a stat lifts it, lights it in its icon's colour and gives the icon a little tilt */
+html.app .hello .stat { border-radius: 14px; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1), background .25s, box-shadow .25s; }
+html.app .hello .stat .ic, html.app .hello .stat b { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1), filter .25s, text-shadow .25s; }
+html.app .hello .stat:hover { transform: translateY(-4px) scale(1.05); background: color-mix(in oklab, var(--sc) 9%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--sc) 45%, transparent), 0 12px 30px -12px var(--sc); }
+html.app .hello .stat:hover .ic { transform: scale(1.18) rotate(-8deg); filter: drop-shadow(0 0 10px var(--sc)); }
+html.app .hello .stat:hover b { text-shadow: 0 0 18px color-mix(in oklab, var(--sc) 70%, transparent); }
 
 /* Tokyo Night Neon (default): LED light on a pitch-black room. Neon is kept to edges and small marks;
    the home activity panel is a rainbow strip, everything with a project colour glows in that colour. */
@@ -371,7 +377,7 @@ html.app[data-theme="tokyo-night"] .hello h1 em { font-style: italic; color: #c9
 html.app[data-theme="tokyo-night"] .avatar { background: conic-gradient(from 200deg, #00e5ff, #6a5cff, #b178ff, #00e5ff); box-shadow: 0 0 16px rgb(106 92 255 / .3); }
 html.app[data-theme="tokyo-night"] .hello .stat.warn b { color: var(--ink); } /* the icon carries the colour here */
 html.app[data-theme="tokyo-night"] .hello .stat .ic { filter: drop-shadow(0 0 6px currentColor); }
-html.app[data-theme="tokyo-night"] .hello .stat:nth-child(4) .ic { color: #ff2bd6; }
+html.app[data-theme="tokyo-night"] .hello .stat:nth-child(4) { --sc: #ff2bd6; }
 html.app[data-theme="tokyo-night"] .filters button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding: 6px 10px 8px; }
 html.app[data-theme="tokyo-night"] .filters button.on { background: none; color: #fff; border-bottom-color: #00e5ff; box-shadow: 0 10px 14px -10px #00e5ff; }
 html.app[data-theme="tokyo-night"] .filters button.on .ic { color: #00e5ff; filter: drop-shadow(0 0 5px #00e5ff); }
