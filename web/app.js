@@ -152,7 +152,6 @@ async function home() {
   let streak = 0; for (let i = all[dayKey(new Date())] ? 0 : 1; all[dayKey(new Date(Date.now() - i * DAY))]; i++) streak++;
   const current = ps.filter((p) => p.group !== 'archive');
   const dirty = current.reduce((a, p) => a + (p.dirty || 0), 0), prs = current.reduce((a, p) => a + (p.prs || 0), 0);
-  const today = ps.filter((p) => lastAt(p) && Date.now() - new Date(lastAt(p)) < DAY).length;
   const hr = new Date().getHours(), first = ME;
   const owners = {}; ps.forEach((p) => { const o = p.repo?.split('/')[0]; if (o) owners[o] = (owners[o] || 0) + 1; });
   const handle = Object.entries(owners).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -170,8 +169,7 @@ async function home() {
     <section class="hello">
       <div class="me">${avatar}<div><div class="date">${new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <h1>${greet}</h1>
-        <div class="socials">${SOCIALS.map(([k, label, url, text]) => `<a href="${url}" target="_blank" rel="noopener" aria-label="${label}">${icon(k)}${esc(text)}</a>`).join('')}</div>
-        <p>${current.length} active projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div></div>
+        <div class="socials">${SOCIALS.map(([k, label, url, text]) => `<a href="${url}" target="_blank" rel="noopener" aria-label="${label}">${icon(k)}${esc(text)}</a>`).join('')}</div></div></div>
       <div class="stats">
         <div class="stat">${icon('branch')}<b>${week}</b><span>commits · 7d</span></div>
         <div class="stat">${icon('flame')}<b>${streak}</b><span>day streak</span></div>
