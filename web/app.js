@@ -637,6 +637,7 @@ async function mountSessions(project, focus) {
     cur.el = document.createElement('div'); cur.el.className = 'term';
     cur.term = new Terminal({ ...REX_TERM, theme: termTheme(theme), scrollback: 5000, allowTransparency: true });
     cur.term.attachCustomKeyEventHandler(rexKeys);
+    cur.term.onSelectionChange(() => { const t = cur.term.getSelection(); if (t) navigator.clipboard.writeText(t).catch(() => {}); }); // copy on select, as in Rex
     cur.fit = new FitAddon.FitAddon(); cur.term.loadAddon(cur.fit);
     const id = cur.id;
     cur.term.onData((d) => desk.write(id, d));
