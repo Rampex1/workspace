@@ -233,7 +233,7 @@ button.pill:hover { border-color: var(--line2); color: var(--ink); }
 .commits { list-style: none; margin: 0; padding: 0; }
 .commits .day { font: 600 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 12px 0 6px; }
 .commits .day:first-child { padding-top: 0; }
-.commits .c { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.commits .c { display: grid; grid-template-columns: 64px 1fr auto auto; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
 .commits .sha { font: 500 12px var(--mono); color: var(--acc); }
 .commits .refs { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: 1px; }
 .commits .refs .pill { font-size: 10.5px; padding: 1px 6px; }
@@ -532,3 +532,10 @@ html.app[data-theme] .sessions.full, html.app[data-theme] .sessions.full:focus-w
 .tabs [data-rtab="recent"] { margin-left: auto; }
 .recent > .agents + .agents > li { border-top: 1px solid var(--line); }
 .recent > .runs { margin: 8px 0; }
+
+/* who made a commit: overlapping round faces */
+.commits .who { display: inline-flex; align-self: center; }
+.face { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; object-fit: cover; font: 700 10.5px var(--sans); color: oklch(0.25 0.05 var(--fh, 250)); background: oklch(0.8 0.1 var(--fh, 250)); box-shadow: 0 0 0 2px var(--panel); }
+.face + .face { margin-left: -6px; }
+.face.claude { background: #d97757; }
+.face.claude svg { width: 12px; height: 12px; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; fill: none; }

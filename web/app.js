@@ -312,6 +312,11 @@ async function project(name, reuse) {
   const tab = docTab[name] && p.docs[docTab[name]] ? docTab[name] : docs[0]?.[0];
   const g = p.gh || { prs: [], runs: [] };
 
+  // Who made a commit: you as your GitHub picture, Claude as its mark, anyone else as their initial in their own colour.
+  const gh = p.repo?.split('/')[0];
+  const face = (n) => /^claude\b/i.test(n) ? `<span class="face claude" title="${esc(n)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg></span>`
+    : n === p.me && gh ? `<img class="face" src="https://github.com/${esc(gh)}.png?size=40" alt="" title="${esc(n)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'face',textContent:'${esc(n[0] || '?')}'}))">`
+    : `<span class="face" style="--fh:${hue(n)}" title="${esc(n)}">${esc((n[0] || '?').toUpperCase())}</span>`;
   // commits grouped by day
   let lastDay = '', commits = '';
   const log = p.log || [];
@@ -325,7 +330,7 @@ async function project(name, reuse) {
     const refs = (c.refs || '').split(', ').filter(Boolean).map((r) => r.replace('HEAD -> ', '')).filter((r) => !r.startsWith('origin/HEAD')).slice(0, 3);
     commits += `<li class="c"><span class="sha">${p.repo ? `<a href="https://github.com/${esc(p.repo)}/commit/${esc(c.sha)}" target="_blank" rel="noopener">${esc(c.sha)}</a>` : esc(c.sha)}</span>
       <span>${esc(c.msg)}${refs.length ? `<span class="refs">${refs.map((r) => `<span class="pill ${r.startsWith('origin/') ? '' : 'acc'}">${esc(r)}</span>`).join('')}</span>` : ''}</span>
-      <span class="when">${d.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })}</span></li>`;
+      <span class="who">${(c.by || [c.author]).filter(Boolean).map(face).join('')}</span><span class="when">${d.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })}</span></li>`;
   }
 
   const runs = p.runs || [];

@@ -387,8 +387,10 @@ def detail(p):
             cur["branch"] = line[7:].removeprefix("refs/heads/")
     s["worktrees"] = wt[1:]  # the first is the project itself
     s["unpushed"] = [dict(zip(("sha", "msg", "at"), c.split("\x1f"))) for c in git(p, "log", "--branches", "--not", "--remotes", "-n", "30", "--format=%h\x1f%s\x1f%aI").splitlines()]
-    s["log"] = [dict(zip(("sha", "msg", "at", "author", "refs"), c.split("\x1f")))
-                for c in git(p, "log", "--all", "-n", "60", "--format=%h\x1f%s\x1f%aI\x1f%an\x1f%D").splitlines()]
+    # by: the author, then Co-authored-by names (no emails), so the page can show who made each commit
+    s["log"] = [dict(zip(("sha", "msg", "at", "author", "refs"), f[:5]), by=list(dict.fromkeys([f[3], *(re.sub(r"\s*<.*", "", x).strip() for x in f[5].split("\x1e") if x.strip())])))
+                for f in (c.split("\x1f") for c in git(p, "log", "--all", "-n", "60", "--format=%h\x1f%s\x1f%aI\x1f%an\x1f%D\x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1e)").splitlines())]
+    s["me"] = git(HERE, "config", "user.name").strip()
     s["files"] = len(git(p, "ls-files").splitlines())
     s["runs"] = runs(p, 20)
     s["agents"] = agent_runs(p)
