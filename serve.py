@@ -276,14 +276,14 @@ def launch(p, tool):
 
 
 def listing():
-    try:  # folder names moved to the Archive tab; edit archive.json to change
-        archived = set(json.loads((HERE / "archive.json").read_text()))
+    try:  # tab → folder names (dev, resources, archive); anything unlisted is under projects
+        groups = json.loads((HERE / "groups.json").read_text())
     except (OSError, ValueError):
-        archived = set()
+        groups = {}
     with ThreadPoolExecutor(8) as pool:
         ps = list(pool.map(summary, projects()))
     for s in ps:
-        s["archived"] = s["name"] in archived
+        s["group"] = next((g for g, names in groups.items() if s["name"] in names), "projects")
     return {"root": str(ROOT), "user": git(HERE, "config", "user.name").strip(), "projects": ps}
 
 

@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-17T21:15:26.696Z",
         "reason": "Claude: flagged line is the standard markdown blockquote rule (neutral grey, GitHub convention) in rendered README docs, not a card accent"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "docs/style.css"
+        ],
+        "createdAt": "2026-12-18T04:42:00.155Z",
+        "reason": "Claude: docs/style.css is the generated copy of web/style.css; same neutral markdown blockquote rule already ignored there, not a card accent"
       }
     ]
   }

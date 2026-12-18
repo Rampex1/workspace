@@ -89,7 +89,9 @@ async function api(path) {
 }
 
 // ---------- home ----------
-let filter = 'active';
+let filter = 'projects';
+const TABS = [['projects', 'Projects'], ['dev', 'Dev tools'], ['resources', 'Resources'], ['attention', 'Needs attention'], ['archive', 'Archive']];
+const inTab = (p, t) => (t === 'attention' ? needsYou(p) : p.group === t);
 function badges(p) {
   const b = [];
   if (!p.git) b.push('<span class="pill">no git</span>');
@@ -105,7 +107,7 @@ function badges(p) {
   return b.join('');
 }
 const lastAt = (p) => p.recent?.[0]?.at || '';
-const needsYou = (p) => !p.archived && (p.dirty || p.ahead || p.behind || p.prs || p.ci?.conclusion === 'failure');
+const needsYou = (p) => p.group !== 'archive' && (p.dirty || p.ahead || p.behind || p.prs || p.ci?.conclusion === 'failure');
 
 async function home() {
   crumbs.innerHTML = '';
@@ -118,7 +120,7 @@ async function home() {
   for (const p of ps) for (const [k, n] of Object.entries(p.days || {})) { all[k] = (all[k] || 0) + n; (by[k] ||= []).push([p.name, n]); }
   const week = sumDays(all, 7), year = Object.values(all).reduce((a, b) => a + b, 0);
   let streak = 0; for (let i = all[dayKey(new Date())] ? 0 : 1; all[dayKey(new Date(Date.now() - i * DAY))]; i++) streak++;
-  const live = ps.filter((p) => !p.archived);
+  const live = ps.filter((p) => p.group !== 'archive');
   const dirty = live.reduce((a, p) => a + (p.dirty || 0), 0), prs = live.reduce((a, p) => a + (p.prs || 0), 0);
   const today = ps.filter((p) => lastAt(p) && Date.now() - new Date(lastAt(p)) < DAY).length;
   const hr = new Date().getHours(), first = (data.user || '').split(' ')[0];
@@ -130,7 +132,7 @@ async function home() {
   const greet = `${hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}.`;
 
   const feed = ps.flatMap((p) => (p.recent || []).map((c) => ({ ...c, p: p.name }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 22);
-  const shown = ps.filter((p) => (filter === 'archive' ? p.archived : filter === 'attention' ? needsYou(p) : !p.archived));
+  const shown = ps.filter((p) => inTab(p, filter));
 
   app.innerHTML = `<div class="fade-in">
     <section class="hello">
@@ -149,7 +151,7 @@ async function home() {
     <div class="home-grid">
       <section>
         <div class="ph" style="margin-top:4px"><h2>Projects</h2><span class="count">${shown.length}</span>
-          <div class="filters" role="group">${[['active', 'Active', live.length], ['attention', 'Needs attention', live.filter(needsYou).length], ['archive', 'Archive', ps.length - live.length]].map(([v, l, n]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${l} <span style="opacity:.55">${n}</span></button>`).join('')}</div></div>
+          <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v)).length]).map(([v, l, n]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${l} <span style="opacity:.55">${n}</span></button>`).join('')}</div></div>
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}">
@@ -162,7 +164,7 @@ async function home() {
             <div class="badges">${badges(p)}</div>
             ${langBar(p.langs)}
           </a>`;
-        }).join('') || `<div class="empty">${filter === 'archive' ? 'Nothing archived. Add folder names to workspace/archive.json.' : 'Nothing needs you. Nice.'}</div>`}</div>
+        }).join('') || `<div class="empty">${filter === 'attention' ? 'Nothing needs you. Nice.' : 'Nothing here. Add folder names to workspace/groups.json.'}</div>`}</div>
       </section>
       <aside class="panel feed"><div class="ph"><h2>Recent commits</h2><span class="right">all projects</span></div>
         <ol>${feed.map((c) => `<li style="--h:${hue(c.p)}"><span class="dot"></span><div><div class="msg">${esc(c.msg)}</div>
