@@ -362,6 +362,10 @@ async function project(name, reuse) {
       : `<div class="empty">No orchestrator runs here yet.${desk ? ' Start one from ⌘K → New Orchestrator session.' : ''}</div>`)
       + (orch.length ? `<h4 class="sub-h">Its agent sessions</h4>${list('agents-orchestrate', orch)}` : '')],
   ];
+  // Recent, last and on the right: the 5 newest of all three, mixed.
+  const recent = [...(p.agents || []).map((r) => [r.end, `<ul class="agents">${agentHtml(r)}</ul>`]), ...runs.map((r) => [r.at, `<div class="runs">${runHtml(r)}</div>`])]
+    .sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 5);
+  panes.push(['recent', 'Recent', recent.length, recent.length ? `<div class="recent">${recent.map(([, html]) => html).join('')}</div>` : '<div class="empty">Nothing run here yet.</div>']);
   const rt = panes.some(([k]) => k === runTab[name]) ? runTab[name] : (panes.find(([, , n]) => n) || panes[0])[0];
   const runsPanel = `<section class="panel"><div class="tabs" role="tablist">${panes.map(([k, l, n]) => `<button type="button" role="tab" data-rtab="${k}" class="${k === rt ? 'on' : ''}" aria-selected="${k === rt}">${l} <span class="count">${n}</span></button>`).join('')}</div>
     ${panes.map(([k, , , html]) => `<div data-rpane="${k}"${k === rt ? '' : ' hidden'}>${html}</div>`).join('')}</section>`;
