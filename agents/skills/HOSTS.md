@@ -22,6 +22,8 @@ A skill names roles. The three named ones are the same agents in both hosts: `re
 | general-purpose agent with a role brief, "a fresh agent" | a general-purpose subagent | a `default` agent |
 | launch them "in parallel, in one message" | several Agent calls in one message | spawn them together and wait for all |
 
+A plain "where is X" lookup that needs no judgement can go to the host's own fast searcher instead, which is cheaper: Claude's `Explore`, Codex's `explorer`. Keep `researcher` for answers that need code read in full, the web, history or a recommendation.
+
 If a named one is missing (another machine), use a general-purpose agent and start its task with the brief from `agents/subagents/<role>.md`. A spawned agent knows only its task either way: goal, files, what to return.
 
 ## The other vendor
