@@ -454,8 +454,10 @@ html.sess-full { overflow: hidden; }
 html.sess-full .fade-in { transform: none; animation: none; } /* a transformed parent would trap the fixed panel inside it */
 html.app[data-theme] .sessions.full, html.app[data-theme] .sessions.full:focus-within { position: fixed; inset: 0; z-index: 50; margin: 0; padding: 44px 22px 22px; border: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column;
   background: radial-gradient(120% 80% at 50% 0%, color-mix(in oklab, var(--acc) 9%, #050508), #020203 70%); }
-.sessions.full .ph { margin-bottom: 14px; -webkit-app-region: drag; }
-.sessions.full .ph :is(button, a, select) { -webkit-app-region: no-drag; } /* the header drags the window; its controls must not */
+.sessions.full .ph { margin-bottom: 14px; }
+/* Full screen is macOS full screen, which can't be dragged; Electron applies drag areas whatever covers them,
+   so the page's top bar, hidden under the panel, would still swallow clicks on the project switcher. */
+html.sess-full .bar { -webkit-app-region: no-drag; }
 .sessions.full .ph h2 { display: inline-flex; align-items: center; gap: 10px; font: 700 18px var(--display); }
 .sessions.full .ph h2 .glyph { width: 28px; height: 28px; border-radius: 8px; font-size: 15px; }
 .sessions.full .term-slot { flex: 1; height: auto; position: relative; border-radius: 14px; padding: 16px 4px 8px 18px; background: #000; overflow: visible; }
