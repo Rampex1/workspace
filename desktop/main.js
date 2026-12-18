@@ -1,6 +1,6 @@
 // Workspace desktop: the dashboard (serve.py) in a window, with terminal sessions run in-app through node-pty.
 // Sessions live in this process, so they survive page refreshes; they end when the app quits.
-const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, session } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -69,7 +69,7 @@ app.whenReady().then(async () => {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(URL)) { e.preventDefault(); external(url); } });
   // The standard menus minus Close Window, so ⌘W closes a session (as in Rex) instead of the app.
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] }]));
-  win.loadURL(URL);
+  session.defaultSession.clearCache().finally(() => win.loadURL(URL)); // never start on a stale copy of the page
 });
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => { for (const s of sessions.values()) if (!s.exited) s.proc.kill(); server?.kill(); });

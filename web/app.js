@@ -2,6 +2,7 @@
 const app = document.getElementById('app');
 const crumbs = document.getElementById('crumbs');
 const live = document.getElementById('live');
+const pinsNav = document.getElementById('pins') || crumbs.insertAdjacentElement('beforebegin', Object.assign(document.createElement('nav'), { id: 'pins' }));
 
 // Data source. On localhost: the live server. Elsewhere (the GitHub Pages snapshot) the page is read-only, unless its
 // owner opted in once with ?owner (?owner=0 undoes it) and runs serve.py: then it uses that server and can launch.
@@ -35,6 +36,7 @@ const ICONS = {
   dev: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   resources: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   attention: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
 };
@@ -155,6 +157,7 @@ const needsYou = (p) => p.group !== 'archive' && (p.dirty || p.ahead || p.behind
 
 async function home(refetch = true, partial = false) { // tab clicks: data in hand, projects column only
   crumbs.innerHTML = '';
+  renderPins();
   document.title = 'Workspace';
   const data = refetch ? await cached('api/projects', () => onHome() && home(false)) : cache.get('api/projects');
   if (!owner) live.title = 'A snapshot of the public repos';
@@ -206,7 +209,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}">
             <div class="card-top">${glyph(p)}
               <div style="min-width:0"><h3>${esc(pretty(p.name))}</h3><span class="branch">${p.git ? '⎇ ' + esc(p.branch) : 'not a git repo'}</span></div>
-              <span class="when">${rel(lastAt(p))}</span></div>
+              <span class="when">${rel(lastAt(p))}</span>${pinButton(p.name)}</div>
             <p class="desc">${esc(p.desc) || '<span style="color:var(--muted)">No README yet.</span>'}</p>
             ${p.git ? `<div class="spark" title="${sumDays(p.days, 30)} commits in the last 30 days">${spark(p.days, h)}</div>` : ''}
             ${p.recent?.[0] ? `<div class="last">${esc(p.recent[0].msg)}</div>` : ''}
@@ -263,7 +266,8 @@ async function project(name, reuse) {
     : (cur = await cached(path, (d) => { if (location.hash === '#/p/' + encodeURIComponent(name)) { cur = d; project(name, true); } }));
   const h = hue(p.name);
   document.documentElement.style.setProperty('--h', h);
-  crumbs.innerHTML = `<span>/</span><b>${esc(pretty(p.name))}</b>`;
+  crumbs.innerHTML = pins.includes(p.name) ? '' : `<span>/</span><b>${esc(pretty(p.name))}</b>${pinButton(p.name)}`;
+  renderPins();
   document.title = `${pretty(p.name)} · Workspace`;
   const docs = Object.entries(p.docs || {});
   const tab = docTab[name] && p.docs[docTab[name]] ? docTab[name] : docs[0]?.[0];
@@ -424,8 +428,6 @@ function sessionKey(e) {
     prefix = false;
     if (e.ctrlKey && e.key === 's') { if (list[i]) desk.write(list[i].id, '\x13'); }
     else if (e.key === 'c') newSession(project, 'claude');
-    else if (e.key === 'h') go(list[(i - 1 + list.length) % list.length]);
-    else if (e.key === 'l') go(list[(i + 1) % list.length]);
     else if (/^[1-9]$/.test(e.key)) go(list[+e.key - 1]);
     else if (e.key === 'x' || e.key === '&') close();
     else return false;
@@ -443,7 +445,11 @@ function sessionKey(e) {
 const appKey = (e) => {
   if (['Shift', 'Control', 'Meta', 'Alt'].includes(e.key)) return false;
   if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'k' || e.key === 'p')) return palette(), true;
-  return desk ? sessionKey(e) : false;
+  if (prefix && (e.key === 'h' || e.key === 'l')) return (prefix = false), stepPin(e.key === 'l' ? 1 : -1), true;
+  if (desk && sessionKey(e)) return true;
+  if (prefix) return (prefix = false);
+  if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 's') return (prefix = true); // Rex's prefix, on every page
+  return false;
 };
 const rexKeys = (e) => !(e.type === 'keydown' && appKey(e) && (e.preventDefault(), true));
 addEventListener('keydown', (e) => { if (!e.target.closest?.('.term') && appKey(e)) e.preventDefault(); });
@@ -540,6 +546,35 @@ async function launch(name, btn) {
   } catch (e) { toast(`Couldn't open it: ${e.message}`); }
   finally { btn.disabled = false; }
 }
+
+// ---------- pinned tabs: projects pinned to the top bar, like Rex's tabs (Ctrl-S h / l) ----------
+let pins = JSON.parse(localStorage.getItem('workspace-pins') || '[]');
+const here = () => { const m = location.hash.match(/^#\/p\/(.+)$/); return m ? decodeURIComponent(m[1]) : ''; };
+const pinButton = (name) => `<button type="button" class="pin-btn" data-pin="${esc(name)}" aria-pressed="${pins.includes(name)}" title="${pins.includes(name) ? 'Unpin' : 'Pin to the top bar'}" aria-label="${pins.includes(name) ? 'Unpin' : 'Pin'} ${esc(pretty(name))}">${icon('pin')}</button>`;
+function setPins(next) {
+  pins = next; localStorage.setItem('workspace-pins', JSON.stringify(pins));
+  renderPins();
+  document.querySelectorAll('.pin-btn').forEach((b) => { const on = pins.includes(b.dataset.pin); b.setAttribute('aria-pressed', on); b.title = on ? 'Unpin' : 'Pin to the top bar'; });
+  if (here()) crumbs.innerHTML = pins.includes(here()) ? '' : `<span>/</span><b>${esc(pretty(here()))}</b>${pinButton(here())}`;
+}
+function renderPins() {
+  pinsNav.innerHTML = pins.map((n) => `<span class="pin${n === here() ? ' on' : ''}" style="--h:${hue(n)}">
+    <a href="#/p/${encodeURIComponent(n)}" ${n === here() ? 'aria-current="page"' : ''}><i></i>${esc(pretty(n))}</a>
+    <button type="button" class="unpin" data-unpin="${esc(n)}" aria-label="Unpin ${esc(pretty(n))}" title="Unpin">×</button></span>`).join('');
+}
+// home, then the pins in order; wraps around like Rex's tabs
+function stepPin(d) {
+  const ring = ['', ...pins], i = Math.max(0, ring.indexOf(here()));
+  const n = ring[(i + d + ring.length) % ring.length];
+  location.hash = n ? '#/p/' + encodeURIComponent(n) : '#/';
+}
+addEventListener('click', (e) => {
+  const pin = e.target.closest('.pin-btn'), un = e.target.closest('.unpin');
+  if (!pin && !un) return;
+  e.preventDefault(); e.stopPropagation(); // the pin sits inside a card link
+  const n = pin ? pin.dataset.pin : un.dataset.unpin;
+  setPins(pins.includes(n) ? pins.filter((x) => x !== n) : [...pins, n]);
+}, true);
 
 // ---------- router ----------
 async function route(keepScroll) {

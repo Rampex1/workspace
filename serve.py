@@ -386,6 +386,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.headers.get("Origin") == PAGES:  # the public page, opened by the owner on this machine
             self.send_header("Access-Control-Allow-Origin", PAGES)
             self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.send_header("Cache-Control", "no-cache")  # always revalidate: a cached index.html with a new app.js breaks the page
         super().end_headers()
 
     def do_OPTIONS(self):  # CORS / local-network preflight from the public page
