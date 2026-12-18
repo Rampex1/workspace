@@ -270,7 +270,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
 }
 
 // ---------- project ----------
-let docTab = {};
+let docTab = {}, runTab = {};
 const STATUS = { success: ['✓', 'success'], failed: ['✗', 'failed'], failure: ['✗', 'failed'], error: ['✗', 'failed'] };
 function renderMd(text, name, path, repo) {
   text = text.replace(/^---\n[\s\S]*?\n---\n/, '');
@@ -350,6 +350,22 @@ async function project(name, reuse) {
       <div class="run-foot">${r.planner ? `<span class="pill">planned by ${esc(r.planner)}</span>` : ''}${r.tokens ? `<span class="pill">${(r.tokens / 1000).toFixed(0)}k tokens</span>` : ''}${r.tools.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div></div>`;
   };
 
+  // One panel, a tab per tool; switching tabs only shows another list (no re-render).
+  const list = (k, rs) => rs.length ? `<ul class="agents">${(expanded.has(k) ? rs : rs.slice(0, 6)).map(agentHtml).join('')}</ul>
+    ${rs.length > 6 ? `<button class="more" data-more="${k}" type="button">${expanded.has(k) ? 'show fewer' : `show all ${rs.length}`}</button>` : ''}` : '';
+  const by = (a) => (p.agents || []).filter((r) => r.agent === a);
+  const orch = by('orchestrate');
+  const panes = [
+    ...(p.agents ? [['claude', 'Claude', by('claude')], ['codex', 'Codex', by('codex')]].map(([k, l, rs]) => [k, l, rs.length, list('agents-' + k, rs) || `<div class="empty">No ${l} sessions here yet.</div>`]) : []),
+    ['orchestrate', 'Orchestrator', runs.length, (runs.length ? `<div class="runs">${(expanded.has('runs') ? runs : runs.slice(0, 4)).map(runHtml).join('')}</div>
+      ${runs.length > 4 ? `<button class="more" data-more="runs" type="button">${expanded.has('runs') ? 'show fewer' : `show all ${runs.length} runs`}</button>` : ''}`
+      : `<div class="empty">No orchestrator runs here yet.${desk ? ' Start one from ⌘K → New Orchestrator session.' : ''}</div>`)
+      + (orch.length ? `<h4 class="sub-h">Its agent sessions</h4>${list('agents-orchestrate', orch)}` : '')],
+  ];
+  const rt = panes.some(([k]) => k === runTab[name]) ? runTab[name] : (panes.find(([, , n]) => n) || panes[0])[0];
+  const runsPanel = `<section class="panel"><div class="tabs" role="tablist">${panes.map(([k, l, n]) => `<button type="button" role="tab" data-rtab="${k}" class="${k === rt ? 'on' : ''}" aria-selected="${k === rt}">${l} <span class="count">${n}</span></button>`).join('')}</div>
+    ${panes.map(([k, , , html]) => `<div data-rpane="${k}"${k === rt ? '' : ' hidden'}>${html}</div>`).join('')}</section>`;
+
   const typing = !!document.activeElement?.closest?.('.term');
   app.innerHTML = `<div class="fade-in" style="--h:${h}">
     <header class="p-hero">${glyph(p)}${p.repo ? (!owner && p.public === false
@@ -387,15 +403,7 @@ async function project(name, reuse) {
         ${docs.length ? `<section class="panel"><div class="tabs" role="tablist">${docs.map(([k]) => `<button type="button" role="tab" data-tab="${esc(k)}" class="${k === tab ? 'on' : ''}">${esc(k)}</button>`).join('')}
           <span class="path">${esc(p.docs[tab].path)}</span></div>
           <div class="md">${renderMd(p.docs[tab].text, p.name, p.docs[tab].path, p.repo)}</div></section>` : ''}
-        ${p.agents ? `<section class="panel"><div class="ph"><h2>Agent runs</h2><span class="count">${p.agents.length}${p.agents.length === 40 ? '+' : ''}</span></div>
-          ${p.agents.length ? `<ul class="agents">${(expanded.has('agents') ? p.agents : p.agents.slice(0, 6)).map(agentHtml).join('')}</ul>
-            ${p.agents.length > 6 ? `<button class="more" data-more="agents" type="button">${expanded.has('agents') ? 'show fewer' : `show all ${p.agents.length}`}</button>` : ''}`
-            : '<div class="empty">No Claude Code or Codex sessions here yet.</div>'}</section>` : ''}
-        <section class="panel"><div class="ph"><h2>Orchestrator runs</h2><span class="count">${runs.length}</span>
-          <span class="right">${runs.length ? 'from .orchestrate/' : ''}</span></div>
-          ${runs.length ? `<div class="runs">${(expanded.has('runs') ? runs : runs.slice(0, 4)).map(runHtml).join('')}</div>
-            ${runs.length > 4 ? `<button class="more" data-more="runs" type="button">${expanded.has('runs') ? 'show fewer' : `show all ${runs.length} runs`}</button>` : ''}`
-            : `<div class="empty">No orchestrator runs here yet.${desk ? ' Start one from ⌘K → New Orchestrator session.' : ''}</div>`}</section>
+        ${runsPanel}
         ${p.git ? `<section class="panel"><div class="ph"><h2>Commits</h2><span class="count">latest ${p.log.length}</span></div><ul class="commits">${commits}</ul>
           ${log.length > 10 ? `<button class="more" data-more="commits" type="button">${expanded.has('commits') ? 'show fewer' : `show all ${log.length}`}</button>` : ''}</section>` : ''}
       </div>
@@ -423,6 +431,11 @@ async function project(name, reuse) {
   if (!owner && p.public === false) app.querySelectorAll(`a[href^="https://github.com/${p.repo}"]`).forEach((a) => {
     const t = document.createElement('span'); t.className = a.className; t.textContent = a.classList.contains('pill') && !a.classList.contains('acc') ? '🔒 private repo' : a.textContent; a.replaceWith(t); });
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { docTab[name] = b.dataset.tab; project(name, true); }));
+  app.querySelectorAll('[data-rtab]').forEach((b) => b.addEventListener('click', () => {
+    runTab[name] = b.dataset.rtab;
+    app.querySelectorAll('[data-rtab]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+    app.querySelectorAll('[data-rpane]').forEach((d) => { d.hidden = d.dataset.rpane !== b.dataset.rtab; });
+  }));
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
   app.querySelectorAll('details[data-run]').forEach((d) => d.addEventListener('toggle', () => (d.open ? openRuns.add(d.dataset.run) : openRuns.delete(d.dataset.run))));
   app.querySelectorAll('[data-resume]').forEach((b) => b.addEventListener('click', () => newSession(p.name, b.dataset.tool, { resume: b.dataset.resume, sub: b.dataset.sub })));

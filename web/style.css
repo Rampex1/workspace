@@ -521,3 +521,5 @@ html.app[data-theme] .sessions.full, html.app[data-theme] .sessions.full:focus-w
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line2); border-top-color: var(--info); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .stab-name { margin: 3px 0 3px 8px; padding: 2px 6px; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; }
+.sub-h { margin: 18px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.tabs .count { margin-left: 4px; font: 500 11.5px var(--mono); color: var(--muted); }
