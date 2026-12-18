@@ -350,7 +350,9 @@ async function project(name, reuse) {
           ${p.repo && g.prs.length ? `<a class="pill acc" href="https://github.com/${esc(p.repo)}/pulls" target="_blank" rel="noopener">${g.prs.length} open PR${g.prs.length > 1 ? 's' : ''}</a>` : ''}
           ${p.ci ? `<a class="pill ${p.ci.conclusion === 'success' ? 'ok' : p.ci.conclusion === 'failure' ? 'bad' : 'warn'}" href="${esc(p.ci.url)}" target="_blank" rel="noopener">CI ${esc(p.ci.conclusion || '')}</a>` : ''}
         </div>
-        ${owner ? '' : `<div class="launch locked" role="group" aria-label="New session (owner only)">
+        ${owner ? (desk ? `<div class="launch" role="group" aria-label="New session">
+          ${Object.entries(TOOL_NAMES).map(([t, [l, hh]]) => `<button type="button" data-launch="${t}" style="--th:${hh}" title="New ${l} session"><i></i>${l}</button>`).join('')}
+        </div>` : '') : `<div class="launch locked" role="group" aria-label="New session (owner only)">
           <span class="launch-label">New session</span>
           ${Object.entries(TOOL_NAMES).map(([t, [l, hh]]) => `<button type="button" data-locked style="--th:${hh}" aria-disabled="true" title="Read-only: only the owner can start sessions"><i></i>${l}</button>`).join('')}
           <span class="lock-note">${icon('lock')}<span><b>Owner only.</b> In my desktop app these open Claude, Codex or a shell right inside the project, as live tabs.</span></span>
@@ -412,6 +414,7 @@ async function project(name, reuse) {
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
   app.querySelectorAll('details[data-run]').forEach((d) => d.addEventListener('toggle', () => (d.open ? openRuns.add(d.dataset.run) : openRuns.delete(d.dataset.run))));
   app.querySelectorAll('[data-resume]').forEach((b) => b.addEventListener('click', () => newSession(p.name, b.dataset.tool, { resume: b.dataset.resume, sub: b.dataset.sub })));
+  app.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => newSession(p.name, b.dataset.launch)));
   app.querySelectorAll('[data-locked]').forEach((b) => b.addEventListener('click', () => toast('Read-only: sessions only start in the owner\u2019s desktop app')));
   if (desk) mountSessions(p.name, typing);
 }
