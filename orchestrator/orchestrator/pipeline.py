@@ -46,6 +46,8 @@ def recipe(data, root, router):
             t.prompt += "\nRequired nonempty artifacts: " + ", ".join(t.outputs)
         t.outputs.extend(tracked)
         t.routes = [r for r in router.route(t.skill, t.complexity) if not t.provider or r.cli == t.provider]
+        if raw.get("model"):  # a pinned model goes first; the others stay as its fallbacks
+            t.routes.sort(key=lambda r: r.model_id != raw["model"])
     return TaskPlan(name, name, "recipe", tasks)
 
 

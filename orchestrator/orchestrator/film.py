@@ -6,6 +6,8 @@ import shutil
 import sqlite3
 import subprocess
 
+FILM_MODEL = "gpt-6.3-astra"  # the owner's pick for film steps (2026-12-18); other Codex models stay as fallbacks
+
 
 def ready_video(home):
     db = (home / "repo/state/fyt.db").resolve()
@@ -111,7 +113,8 @@ class Film:
 
         def task(key, title, prompt, deps, outputs, provider="codex", skill="coding"):
             tasks.append(dict(id=key, title=title, prompt=common + prompt, skill=skill, complexity="critical",
-                              provider=provider, depends_on=deps, outputs=outputs, writes=list(outputs)))
+                              provider=provider, model=FILM_MODEL if provider == "codex" else "", depends_on=deps,
+                              outputs=outputs, writes=list(outputs)))
 
         identity = [f"{notes}/PROGRESS.md"]
         if self.quick:

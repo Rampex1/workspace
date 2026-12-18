@@ -92,6 +92,13 @@ def test_validation(tmp_path):
     assert not runner.overlaps(["lib/ab"], ["lib/abc"])
 
 
+
+def test_pinned_model_goes_first(tmp_path):
+    router = TaskRouter(load_models(cli.MODELS), QuotaStore(tmp_path / "q"), usable=lambda c: True)
+    plan = pipeline.recipe({"tasks": [{**task("one"), "provider": "codex", "model": "gpt-6.3-astra"}]}, tmp_path, router)
+    routes = plan.tasks[0].routes
+    assert routes[0].model_id == "gpt-6.3-astra" and len(routes) > 1  # the rest stay as fallbacks
+
 def build_film(root):
     v = root / "videos/8"
     v.mkdir(parents=True)
