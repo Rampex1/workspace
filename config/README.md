@@ -36,6 +36,24 @@ Extras (`:LazyExtras`): mini-files, json, typescript, mini-animate. Options: no 
 
 **Ghostty**: reload config with `cmd+shift+,`.
 
+Code files open in nvim in a new Ghostty window (it closes when you quit nvim): clicking a file in Finder or a link to one runs `Ghostty nvim.app`, which runs `ghostty/nvim-open`. Set up:
+
+```sh
+# from this folder
+app=~/Applications/"Ghostty nvim.app"
+osacompile -o "$app" ghostty/nvim-open.applescript
+/usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string local.ghostty-nvim" "$app/Contents/Info.plist"
+cp /Applications/Ghostty.app/Contents/Resources/Ghostty.icns "$app/Contents/Resources/applet.icns"
+codesign --force --deep --sign - "$app"   # editing Info.plist breaks the signature
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+brew install duti
+for e in md markdown ts tsx js jsx mjs py lua swift toml yaml yml json sh zsh bash css scss go rs c h cpp hpp java kt rb sql vue svelte; do
+  duti -s local.ghostty-nvim .$e all
+done
+```
+
+Markdown may need its content type set too: `duti -s local.ghostty-nvim "$(mdls -raw -name kMDItemContentType some.md)" all`.
+
 ## nightsky
 
 An idle-tab screensaver that holds the keyboard while you're away. Run `nightsky` in a pane you're leaving: a clock, the date and tonight's moon phase over a night scene, with twinkling stars and the odd shooting star.

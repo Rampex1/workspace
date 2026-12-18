@@ -1,0 +1,5 @@
+#!/bin/sh
+# nvim-open FILE...: open files in nvim in a new Ghostty window, which closes when you quit nvim.
+# "Ghostty nvim.app" (see config/README.md) runs this when you click a code file.
+[ $# -gt 0 ] || exit 0
+exec open -na Ghostty --args -e /bin/zsh -lc 'exec nvim "$@"' nvim "$@"
