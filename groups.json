@@ -1,5 +1,5 @@
 {
-  "dev": ["workflow", "workspace"],
+  "dev": ["workspace"],
   "resources": ["system-design", "travel", "ai-roadmap"],
-  "archive": ["stripe-clone"]
+  "archive": ["stripe-clone", "workflow"]
 }
