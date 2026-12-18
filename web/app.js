@@ -127,11 +127,14 @@ async function api(path, fresh) {
   finally { live.classList.remove('busy'); lastFetch = Date.now(); }
 }
 // Instant pages: answer from the last data at once, fetch behind, and call onNew if it changed.
-const cache = new Map();
+// A fetch already on its way is joined, not repeated: a click right after launch waits only for the warm-up's request.
+const cache = new Map(), inflight = new Map();
 async function cached(path, onNew) {
   const hit = cache.get(path);
-  const next = api(path).then((d) => {
-    const changed = JSON.stringify(cache.get(path)) !== JSON.stringify(d);
+  let req = inflight.get(path);
+  if (!req) { req = api(path).finally(() => inflight.delete(path)); inflight.set(path, req); }
+  const next = req.then((d) => {
+    const changed = JSON.stringify(hit) !== JSON.stringify(d);
     cache.set(path, d);
     if (hit && changed) onNew?.(d);
     return d;
@@ -195,8 +198,9 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
   const data = refetch ? await cached('api/projects', () => onHome() && home(false)) : cache.get('api/projects');
   if (!owner) live.title = 'A snapshot of the public repos';
   projectList = data.projects;
-  // warm every project page once, so opening one is instant too
-  if (!home.warmed) { home.warmed = true; setTimeout(() => data.projects.forEach((p) => cached('api/project/' + encodeURIComponent(p.name)).catch(() => {})), 300); }
+  // Warm every project page once, behind the loading screen, so opening one is instant too (they take the server
+  // seconds to build). ponytail: 6 s at most, then home shows anyway and a slow page finishes behind it.
+  if (!home.warmed) { home.warmed = true; await Promise.race([Promise.allSettled(data.projects.map((p) => cached('api/project/' + encodeURIComponent(p.name)))), new Promise((r) => setTimeout(r, 6000))]); }
   const ps = data.projects.sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
   const all = {};
   const by = {};
@@ -892,6 +896,7 @@ async function route(keepScroll) {
     app.innerHTML = `<div class="empty">Couldn't read that: ${esc(e.message)}. ${owner ? ' Is <code>python3 serve.py</code> still running?' : ''}</div>`;
   }
   if (keepScroll) scrollTo(0, y); else scrollTo(0, 0);
+  window.bootDone?.(); // the first page is in: the loading screen goes
 }
 addEventListener('hashchange', () => route(false));
 // Refresh asks the server for new data, not its cached copy.

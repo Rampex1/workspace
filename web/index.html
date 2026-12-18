@@ -20,6 +20,46 @@
   <span class="live" id="live" title="Data is read live from your repos">live</span>
   <button class="refresh" id="refresh" type="button" title="Refresh (r)">↻</button>
 </header>
-<main id="app" aria-live="polite"><div class="loading">Reading your repos…</div></main>
+<main id="app" aria-live="polite"></main>
+<div id="boot" role="status" aria-label="Loading"><canvas></canvas><div class="core"></div></div>
+<script>
+// The loading screen: light spiralling into a black hole until the first page is in (app.js calls bootDone).
+(() => {
+  const el = document.getElementById('boot'), c = el.querySelector('canvas'), g = c.getContext('2d'), start = performance.now();
+  let w, h, cx, cy, dpr, R, run = !matchMedia('(prefers-reduced-motion: reduce)').matches, t = 0;
+  const size = () => { dpr = devicePixelRatio || 1; w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr; cx = w / 2; cy = h / 2; R = Math.hypot(cx, cy); };
+  size(); addEventListener('resize', size);
+  const spawn = (p) => { const a = Math.random() * 6.283, r = R * (0.1 + 0.9 * Math.random() ** 1.5); p.x = cx + Math.cos(a) * r; p.y = cy + Math.sin(a) * r; p.life = 150 + Math.random() * 450; return p; };
+  const P = Array.from({ length: Math.min(2600, (innerWidth * innerHeight) / 300 | 0) }, () => spawn({}));
+  const BUCKETS = 16, paths = Array.from({ length: BUCKETS }, () => []);
+  const frame = () => {
+    if (!run) return;
+    t += 0.005;
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.035)'; g.fillRect(0, 0, w, h); // trails fade
+    g.globalCompositeOperation = 'lighter'; g.lineWidth = 1.4 * dpr; g.lineCap = 'round';
+    for (const p of P) {
+      const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy), dd = d / dpr;
+      const n = Math.sin(p.x / dpr * 0.006 + t * 3) + Math.cos(p.y / dpr * 0.005 - t * 2.3); // turbulence
+      const a = Math.atan2(dy, dx) + 1.9 + n * 0.45; // round the hole, drifting in
+      const v = (0.5 + 140 / (dd + 40)) * dpr;
+      const x0 = p.x, y0 = p.y;
+      p.x += Math.cos(a) * v; p.y += Math.sin(a) * v;
+      const k = Math.min(BUCKETS - 1, (d / R) * BUCKETS | 0);
+      paths[k].push(x0, y0, p.x, p.y);
+      if (--p.life < 0 || dd < 52 || p.x < 0 || p.y < 0 || p.x > w || p.y > h) spawn(p);
+    }
+    paths.forEach((s, k) => { // cyan at the rim of the hole, violet and pink further out, the whole wheel turning slowly
+      g.strokeStyle = `hsla(${(185 + k * 9 + t * 30) % 360} 100% ${75 - k * 2}% / ${0.8 - k * 0.035})`;
+      g.beginPath(); for (let i = 0; i < s.length; i += 4) { g.moveTo(s[i], s[i + 1]); g.lineTo(s[i + 2], s[i + 3]); } g.stroke(); s.length = 0;
+    });
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  window.bootDone = () => { // at least a moment on screen, so a fast start doesn't flash it
+    window.bootDone = null;
+    setTimeout(() => { el.classList.add('gone'); setTimeout(() => { run = false; el.remove(); }, 800); }, Math.max(0, 900 - (performance.now() - start)));
+  };
+})();
+</script>
 </body>
 </html>
