@@ -104,9 +104,9 @@ async function api(path) {
 }
 
 // ---------- home ----------
-let filter = 'projects';
-const TABS = [['projects', 'Projects'], ['dev', 'Dev tools'], ['resources', 'Resources'], ['attention', 'Needs attention'], ['archive', 'Archive']];
-const inTab = (p, t) => (t === 'attention' ? needsYou(p) : p.group === t);
+let filter = 'projects', onlyAttention = false; // folder tab, plus a "needs attention" toggle within it
+const TABS = [['projects', 'Projects'], ['dev', 'Dev tools'], ['resources', 'Resources'], ['archive', 'Archive']];
+const inTab = (p, t) => p.group === t;
 function badges(p) {
   const b = [];
   const running = [...sessions.values()].filter((s) => s.project === p.name && !s.exited).length;
@@ -150,7 +150,9 @@ async function home() {
   const greet = `${hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? `, <em>${esc(first)}.</em>` : '.'}`;
 
   const feed = ps.flatMap((p) => (p.recent || []).map((c) => ({ ...c, p: p.name }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 22);
-  const shown = ps.filter((p) => inTab(p, filter));
+  const inFolder = ps.filter((p) => inTab(p, filter)), waiting = inFolder.filter(needsYou);
+  if (!waiting.length) onlyAttention = false;
+  const shown = onlyAttention ? waiting : inFolder;
 
   app.innerHTML = `<div class="fade-in">
     <section class="hello">
@@ -169,7 +171,8 @@ async function home() {
     <div class="home-grid">
       <section>
         <div class="ph" style="margin-top:4px"><h2>Projects</h2><span class="count">${shown.length}</span>
-          <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v)).length]).map(([v, l, n]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${icon(v)}${l} <span style="opacity:.55">${n}</span></button>`).join('')}</div></div>
+          ${waiting.length ? `<button type="button" class="attn" aria-pressed="${onlyAttention}" title="Uncommitted or unpushed work, open PRs, failing CI">${icon('attention')}${waiting.length} need${waiting.length === 1 ? 's' : ''} attention</button>` : ''}
+          <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v))]).map(([v, l, in_]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${icon(v)}${l} <span style="opacity:.55">${in_.length}</span>${v !== filter && in_.some(needsYou) ? '<i class="attn-dot" title="Something here needs attention"></i>' : ''}</button>`).join('')}</div></div>
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}">
@@ -182,13 +185,14 @@ async function home() {
             <div class="badges">${badges(p)}</div>
             ${langBar(p.langs)}
           </a>`;
-        }).join('') || `<div class="empty">${filter === 'attention' ? 'Nothing needs you. Nice.' : 'Nothing here. Add folder names to workspace/groups.json.'}</div>`}</div>
+        }).join('') || `<div class="empty">Nothing here. Add folder names to workspace/groups.json.</div>`}</div>
       </section>
       <aside class="panel feed"><div class="ph"><h2>Recent commits</h2><span class="right">all projects</span></div>
         <ol>${feed.map((c) => `<li style="--h:${hue(c.p)}"><span class="dot"></span><div><div class="msg">${esc(c.msg)}</div>
           <div class="meta"><a href="#/p/${encodeURIComponent(c.p)}">${esc(pretty(c.p))}</a> · ${esc(c.sha)} · ${rel(c.at)}</div></div></li>`).join('')}</ol></aside>
     </div></div>`;
   app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; home(); }));
+  app.querySelectorAll('.attn').forEach((b) => b.addEventListener('click', () => { onlyAttention = !onlyAttention; home(); }));
 }
 
 // ---------- project ----------

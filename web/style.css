@@ -100,6 +100,13 @@ img.glyph { object-fit: cover; background: var(--panel2); box-shadow: 0 0 0 1px 
 .filters { display: flex; gap: 6px; margin-left: auto; }
 .filters button { padding: 5px 11px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
 .filters button.on { background: var(--panel2); border-color: var(--line2); color: var(--ink); }
+/* "needs attention": a toggle within the current folder, not a folder of its own */
+.attn { display: inline-flex; align-items: center; gap: 6px; align-self: center; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+  font: 500 12px var(--sans); color: var(--warn); background: none; border: 1px solid color-mix(in oklab, var(--warn) 40%, transparent); }
+.attn .ic { width: 13px; height: 13px; }
+.attn[aria-pressed="true"] { background: color-mix(in oklab, var(--warn) 16%, transparent); border-color: var(--warn); }
+.attn-dot { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--warn); vertical-align: middle; }
+html.desktop[data-theme="tokyo-night"] .attn[aria-pressed="true"] { box-shadow: 0 0 12px -3px var(--warn); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
   transition: border-color .2s, transform .2s, background .2s; overflow: hidden; }
