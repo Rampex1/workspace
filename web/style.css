@@ -109,13 +109,6 @@ html.app[data-theme="tokyo-night"] .socials a:hover .ic { filter: drop-shadow(0 
 .filters { display: flex; gap: 6px; }
 .filters button { padding: 5px 11px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
 .filters button.on { background: var(--panel2); border-color: var(--line2); color: var(--ink); }
-/* "needs attention": a toggle within the current folder, not a folder of its own */
-.attn { display: inline-flex; align-items: center; gap: 6px; align-self: center; padding: 3px 10px; border-radius: 999px; cursor: pointer;
-  font: 500 12px var(--sans); color: var(--warn); background: none; border: 1px solid color-mix(in oklab, var(--warn) 40%, transparent); }
-.attn .ic { width: 13px; height: 13px; }
-.attn[aria-pressed="true"] { background: color-mix(in oklab, var(--warn) 16%, transparent); border-color: var(--warn); }
-.attn-dot { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--warn); vertical-align: middle; }
-html.app[data-theme="tokyo-night"] .attn[aria-pressed="true"] { box-shadow: 0 0 12px -3px var(--warn); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
   transition: border-color .2s, transform .2s, background .2s; overflow: hidden; }
@@ -128,7 +121,6 @@ html.app[data-theme="tokyo-night"] .attn[aria-pressed="true"] { box-shadow: 0 0 
 .card .desc { margin: 0; font-size: 13.5px; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.9em; }
 .card .last { font-size: 13px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .last::before { content: "↳ "; color: var(--muted); }
-.card .badges { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
 .spark svg { display: block; width: 100%; height: 34px; }
 
 .feed { grid-column: 2; grid-row: 2; position: sticky; top: 74px; max-height: calc(100vh - 94px); overflow-y: auto; overscroll-behavior: contain; }

@@ -181,27 +181,10 @@ function feedHtml(feed, ps) {
 }
 
 // ---------- home ----------
-let filter = 'projects', onlyAttention = false; // folder tab, plus a "needs attention" toggle within it
+let filter = 'projects'; // folder tab
 const TABS = [['projects', 'Projects'], ['dev', 'Dev tools'], ['resources', 'Resources'], ['archive', 'Archive']];
 const inTab = (p, t) => p.group === t;
-function badges(p) {
-  const b = [];
-  const running = [...sessions.values()].filter((s) => s.project === p.name && !s.exited).length;
-  const waitingFor = [...sessions.values()].filter((s) => s.project === p.name && !s.exited && s.state === 'waiting').length;
-  if (waitingFor) b.push(`<span class="pill warn" title="An agent here stopped and is waiting for you">● waiting for you</span>`);
-  else if (running) b.push(`<span class="pill ok">▶ ${running} session${running > 1 ? 's' : ''}</span>`);
-  if (!p.git) b.push('<span class="pill">no git</span>');
-  if (p.dirty) b.push(`<span class="pill warn" title="Uncommitted files">● ${p.dirty} uncommitted</span>`);
-  if (p.ahead) b.push(`<span class="pill info" title="Commits not pushed">↑ ${p.ahead}</span>`);
-  if (p.behind) b.push(`<span class="pill info" title="Commits to pull">↓ ${p.behind}</span>`);
-  if (p.git && !p.remote) b.push('<span class="pill warn">no remote</span>');
-  if (p.prs) b.push(`<span class="pill acc">${p.prs} PR${p.prs > 1 ? 's' : ''}</span>`);
-  if (p.ci?.conclusion === 'failure') b.push('<span class="pill bad">CI failing</span>');
-  else if (p.ci?.conclusion === 'success') b.push('<span class="pill ok">CI ✓</span>');
-  return b.join('');
-}
 const lastAt = (p) => p.recent?.[0]?.at || '';
-const needsYou = (p) => p.group !== 'archive' && (p.dirty || p.ahead || p.behind || p.prs || p.ci?.conclusion === 'failure');
 
 // Warm every project page once, so opening one is instant (the server takes seconds to build one the first time). From
 // home it runs behind the loading screen, moving its bar, for 6 s at most; from a project page it runs behind that page.
@@ -241,9 +224,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
   const greet = `${hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? `, <em>${esc(first)}.</em>` : '.'}`;
 
   const feed = ps.flatMap((p) => (p.recent || []).map((c) => ({ ...c, p: p.name }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 22);
-  const inFolder = ps.filter((p) => inTab(p, filter)), waiting = inFolder.filter(needsYou);
-  if (!waiting.length) onlyAttention = false;
-  const shown = onlyAttention ? waiting : inFolder;
+  const shown = ps.filter((p) => inTab(p, filter));
 
   const markup = `<div class="fade-in">
     <section class="hello">
@@ -263,8 +244,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
     <div class="home-grid">
       <section>
         <div class="ph" style="margin-top:4px;align-items:center">
-          <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v))]).map(([v, l, in_]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${icon(v)}${l} <span style="opacity:.55">${in_.length}</span>${v !== filter && in_.some(needsYou) ? '<i class="attn-dot" title="Something here needs attention"></i>' : ''}</button>`).join('')}</div>
-          ${waiting.length ? `<button type="button" class="attn" aria-pressed="${onlyAttention}" title="Uncommitted or unpushed work, open PRs, failing CI">${icon('attention')}${waiting.length} need${waiting.length === 1 ? 's' : ''} attention</button>` : ''}
+          <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v))]).map(([v, l, in_]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${icon(v)}${l} <span style="opacity:.55">${in_.length}</span></button>`).join('')}</div>
           ${owner && filter !== 'archive' ? `<button type="button" class="new-btn" title="New project in ${esc(Object.fromEntries(TABS)[filter])}: a folder, a README, a first commit and a private GitHub repo">${icon('plus')}New project</button>` : ''}</div>
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
@@ -275,7 +255,6 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
             <p class="desc">${esc(p.desc) || '<span style="color:var(--muted)">No README yet.</span>'}</p>
             ${p.git ? `<div class="spark" title="${sumDays(p.days, 30)} commits in the last 30 days">${spark(p.days, 'var(--h)')}</div>` : ''}
             ${p.recent?.[0] ? `<div class="last">${esc(p.recent[0].msg)}</div>` : ''}
-            <div class="badges">${badges(p)}</div>
           </a>`;
         }).join('') || `<div class="empty">Nothing here. Add folder names to workspace/groups.json.</div>`}</div>
       </section>
@@ -293,7 +272,6 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
   colourGrid(); gridWatch.disconnect(); const grid = app.querySelector('.cards'); if (grid) gridWatch.observe(grid);
   app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { const s = sessions.get(+b.dataset.go); if (s) { activeSession[s.project] = s.id; location.hash = '#/p/' + encodeURIComponent(s.project); } }));
   app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; home(false, true); }));
-  app.querySelectorAll('.attn').forEach((b) => b.addEventListener('click', () => { onlyAttention = !onlyAttention; home(false, true); }));
   app.querySelectorAll('.new-btn').forEach((b) => b.addEventListener('click', () => newProject(b)));
 }
 
