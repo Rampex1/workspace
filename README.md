@@ -18,4 +18,10 @@ Read-only and local-only: the server binds to 127.0.0.1 and refuses requests fro
 cd desktop && npm install && npm start
 ```
 
-An Electron window around the same dashboard. It starts `serve.py` if it isn't already running. On a project page, **New session** opens Claude, Codex, the orchestrator or a plain shell, running in a terminal inside the app in that project's folder. These replace the Open in Rex buttons. Sessions keep running when you refresh the page or switch projects. They end when the app quits. Changes to `web/` show up after a reload (⌘R). Only changes to `desktop/` need an app restart.
+To open it from Spotlight or the Dock, make a launcher once:
+
+```sh
+osacompile -o ~/Applications/Workspace.app -e 'do shell script "/bin/zsh -lc \"cd ~/Documents/GitHub/workspace/desktop && nohup npm start >/dev/null 2>&1 &\""'
+```
+
+An Electron window around the same dashboard. It starts `serve.py` if it isn't already running. On a project page, ⌘K → **New … session** (or ⌘T / Ctrl-S c for Claude) opens Claude, Codex, the orchestrator or a plain shell, running in a terminal inside the app in that project's folder. **Agent runs** lists past Claude and Codex sessions from their local transcripts, with what each did and a Resume button. Sessions keep running when you refresh the page or switch projects. They end when the app quits. Changes to `web/` show up after a reload (⌘R). Only changes to `desktop/` need an app restart.
