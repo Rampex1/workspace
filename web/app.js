@@ -23,11 +23,12 @@ const pretty = (n) => n.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-_\s]+/).fil
   .map((w) => ACRONYMS[w.toLowerCase()] || w[0].toUpperCase() + w.slice(1)).join(' ');
 const glyph = (p) => p.logo ? `<img class="glyph" src="${esc(base + p.logo)}" alt="">` : `<span class="glyph">${esc(p.name[0].toUpperCase())}</span>`;
 // A project's colour: a point on one teal → blue → violet → pink gradient (the theme's neon), so any two side by side
-// go together; the whole wheel gave yellow next to lime next to pink. Each folder tab spreads its projects evenly
-// along the whole gradient (by alphabet), so six projects still get six colours you can tell apart; a name not in the
-// list yet falls back to a hash. ponytail: adding a project to a tab shifts the others there a little.
+// go together. On home the cards take it from where they sit (colourGrid); elsewhere a project keeps the colour its
+// card last had. Before home has been seen: spread evenly by alphabet within its tab, or a hash for a new name.
 const HUE_FROM = 175, HUE_SPAN = 170;
+const gridHue = JSON.parse(localStorage.getItem('grid-hue') || '{}'); // set by colourGrid: a project's colour on home
 const hue = (name) => {
+  if (gridHue[name] != null) return gridHue[name];
   const all = cache.get('api/projects')?.projects || [], group = all.find((p) => p.name === name)?.group;
   const names = all.filter((p) => p.group === group).map((p) => p.name).sort((a, b) => a.localeCompare(b));
   const i = names.indexOf(name);
@@ -168,7 +169,7 @@ function feedHtml(feed, ps) {
     + cs.map((c, i) => {
       const same = cs[i - 1]?.p === c.p, p = byName[c.p];
       const when = k === today ? new Date(c.at).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' }) : rel(c.at);
-      return `<li class="c${same ? ' same' : ''}" style="--h:${hue(c.p)}"><span class="node">${same ? '<b></b>' : p ? glyph(p) : '<b></b>'}</span><div>
+      return `<li class="c${same ? ' same' : ''}" style="--h:${hue(c.p)}" data-p="${esc(c.p)}"><span class="node">${same ? '<b></b>' : p ? glyph(p) : '<b></b>'}</span><div>
         <a class="repo" href="#/p/${encodeURIComponent(c.p)}">${esc(pretty(c.p))}</a>
         <div class="msg">${esc(c.msg)}</div>
         <div class="meta"><span class="sha">${esc(c.sha)}</span><time datetime="${esc(c.at)}">${when}</time></div></div></li>`;
@@ -254,12 +255,12 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
           const site = filter === 'resources' && p.site; // resources open their website; the project page has the rest
-          return `<a class="card" href="${site ? esc(p.site) : `#/p/${encodeURIComponent(p.name)}`}"${site ? ' target="_blank" rel="noopener" title="Open the website"' : ''} style="--h:${h}">
+          return `<a class="card" href="${site ? esc(p.site) : `#/p/${encodeURIComponent(p.name)}`}"${site ? ' target="_blank" rel="noopener" title="Open the website"' : ''} style="--h:${h}" data-p="${esc(p.name)}">
             <div class="card-top">${glyph(p)}
               <div style="min-width:0"><h3>${esc(pretty(p.name))}</h3><span class="branch">${p.git ? '⎇ ' + esc(p.branch) : 'not a git repo'}</span></div>
               <span class="when">${rel(lastAt(p))}</span>${pinButton(p.name)}</div>
             <p class="desc">${esc(p.desc) || '<span style="color:var(--muted)">No README yet.</span>'}</p>
-            ${p.git ? `<div class="spark" title="${sumDays(p.days, 30)} commits in the last 30 days">${spark(p.days, h)}</div>` : ''}
+            ${p.git ? `<div class="spark" title="${sumDays(p.days, 30)} commits in the last 30 days">${spark(p.days, 'var(--h)')}</div>` : ''}
             ${p.recent?.[0] ? `<div class="last">${esc(p.recent[0].msg)}</div>` : ''}
             <div class="badges">${badges(p)}</div>
             ${langBar(p.langs)}
@@ -277,10 +278,26 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
     const strip = app.querySelector('.running'), next = t.content.querySelector('.running');
     if (strip && next) strip.replaceWith(next); else if (strip) strip.remove(); else if (next) app.querySelector('.hello').after(next);
   } else app.innerHTML = markup;
+  colourGrid(); gridWatch.disconnect(); const grid = app.querySelector('.cards'); if (grid) gridWatch.observe(grid);
   app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { const s = sessions.get(+b.dataset.go); if (s) { activeSession[s.project] = s.id; location.hash = '#/p/' + encodeURIComponent(s.project); } }));
   app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; home(false, true); }));
   app.querySelectorAll('.attn').forEach((b) => b.addEventListener('click', () => { onlyAttention = !onlyAttention; home(false, true); }));
   app.querySelectorAll('.new-btn').forEach((b) => b.addEventListener('click', () => newProject(b)));
+}
+
+// Card colours follow the grid: one diagonal gradient from the top-left card (teal) to the bottom-right (pink), so a
+// card blends with the one to its right and the one below it. A step down moves 1.5 times a step right, so no two cards
+// share a colour. Each project keeps its card's colour on its page, in the feed and on its pin.
+const gridWatch = new ResizeObserver(() => colourGrid()); // a wider window can mean another column
+function colourGrid() {
+  const grid = app.querySelector('.cards');
+  if (!grid) return;
+  const cards = [...grid.querySelectorAll('.card[data-p]')], cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length || 1;
+  const at = (i) => i % cols + 1.5 * Math.floor(i / cols), max = Math.max(1, ...cards.map((_, i) => at(i)));
+  cards.forEach((c, i) => { const h = Math.round(HUE_FROM + HUE_SPAN * at(i) / max); c.style.setProperty('--h', h); gridHue[c.dataset.p] = h; });
+  localStorage.setItem('grid-hue', JSON.stringify(gridHue));
+  app.querySelectorAll('.feed .c[data-p]').forEach((li) => li.style.setProperty('--h', hue(li.dataset.p)));
+  renderPins();
 }
 
 // ---------- project ----------
