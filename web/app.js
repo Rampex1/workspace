@@ -172,7 +172,6 @@ function badges(p) {
   if (p.prs) b.push(`<span class="pill acc">${p.prs} PR${p.prs > 1 ? 's' : ''}</span>`);
   if (p.ci?.conclusion === 'failure') b.push('<span class="pill bad">CI failing</span>');
   else if (p.ci?.conclusion === 'success') b.push('<span class="pill ok">CI ✓</span>');
-  if (p.runs?.[0]) b.push(`<span class="pill" title="Last orchestrator run">⚙ ${esc(p.runs[0].name)} · ${rel(p.runs[0].at)}</span>`);
   return b.join('');
 }
 const lastAt = (p) => p.recent?.[0]?.at || '';
@@ -470,6 +469,7 @@ function sessionKey(e) {
 // xterm asks before it handles a key: false means "not yours".
 const appKey = (e) => {
   if (['Shift', 'Control', 'Meta', 'Alt'].includes(e.key)) return false;
+  if (leaderKey(e)) return true;
   if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'k' || e.key === 'p')) return palette(), true;
   if (prefix && (e.key === 'h' || e.key === 'l')) return (prefix = false), stepPin(e.key === 'l' ? 1 : -1), true;
   if (desk && sessionKey(e)) return true;
@@ -625,6 +625,25 @@ addEventListener('click', (e) => {
   const n = pin ? pin.dataset.pin : un.dataset.unpin;
   setPins(pins.includes(n) ? pins.filter((x) => x !== n) : [...pins, n]);
 }, true);
+
+// Space-led sequences, as in Neovim: Space b d closes the pinned tab you're on (like :bd), outside text fields and terminals.
+const LEADER = { ' bd': closePin };
+let leader = '', leaderTimer;
+function leaderKey(e) {
+  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '') || e.target?.isContentEditable) return (leader = ''), false;
+  const seq = leader + e.key;
+  clearTimeout(leaderTimer);
+  if (LEADER[seq]) return (leader = ''), LEADER[seq](), true;
+  if (Object.keys(LEADER).some((k) => k.startsWith(seq))) { leader = seq; leaderTimer = setTimeout(() => (leader = ''), 1500); return true; }
+  return (leader = ''), false;
+}
+function closePin() {
+  const n = here(), i = pins.indexOf(n);
+  if (i < 0) return;
+  const next = pins[i - 1] ?? pins[i + 1] ?? ''; // the tab to its left, like Neovim's next buffer
+  setPins(pins.filter((x) => x !== n));
+  location.hash = next ? '#/p/' + encodeURIComponent(next) : '#/';
+}
 
 // ---------- router ----------
 async function route(keepScroll) {
