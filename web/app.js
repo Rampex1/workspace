@@ -265,8 +265,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
           ${owner && filter !== 'archive' ? `<button type="button" class="new-btn" title="New project in ${esc(Object.fromEntries(TABS)[filter])}: a folder, a README, a first commit and a private GitHub repo">${icon('plus')}New project</button>` : ''}</div>
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
-          const site = filter === 'resources' && p.site; // resources open their website; the project page has the rest
-          return `<a class="card" href="${site ? esc(p.site) : `#/p/${encodeURIComponent(p.name)}`}"${site ? ' target="_blank" rel="noopener" title="Open the website"' : ''} style="--h:${h}" data-p="${esc(p.name)}">
+          return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}" data-p="${esc(p.name)}">
             <div class="card-top">${glyph(p)}
               <div style="min-width:0"><h3>${esc(pretty(p.name))}</h3><span class="branch">${p.git ? '⎇ ' + esc(p.branch) : 'not a git repo'}</span></div>
               <span class="when">${rel(lastAt(p))}</span>${pinButton(p.name)}</div>
