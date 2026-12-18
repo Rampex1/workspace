@@ -27,6 +27,8 @@ async function startServer() {
 
 const send = (...a) => { if (win && !win.isDestroyed()) win.webContents.send(...a); };
 // Only the dashboard page may drive sessions.
+// `npm start` leaves npm_* variables behind (npm_config_prefix upsets nvm): sessions get your plain login environment.
+const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^npm_/i.test(k) && k !== 'INIT_CWD'));
 const ours = (e) => e.senderFrame?.url.startsWith(URL);
 
 const RESUME = { claude: (id) => `claude --resume ${id}`, codex: (id) => `codex resume ${id}` }; // reopen a past run by its session id
@@ -36,7 +38,7 @@ ipcMain.handle('pty:spawn', (e, project, tool, opts = {}) => {
   if (!ours(e) || !(tool in TOOLS) || path.dirname(home) !== ROOT || project.startsWith('.') || !(cwd === home || cwd.startsWith(home + path.sep))
     || (opts.resume && !(tool in RESUME && /^[A-Za-z0-9-]{8,64}$/.test(opts.resume))) || !fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory())
     throw new Error('bad session request');
-  const proc = pty.spawn(SHELL, ['-l'], { name: 'xterm-256color', cwd, cols: 100, rows: 30, env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' } });
+  const proc = pty.spawn(SHELL, ['-l'], { name: 'xterm-256color', cwd, cols: 100, rows: 30, env: { ...cleanEnv, TERM: 'xterm-256color', COLORTERM: 'truecolor' } });
   const s = { id: nextId++, project, tool, proc, buf: '', exited: false };
   proc.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); send('pty:data', s.id, d); });
   proc.onExit(() => { s.exited = true; send('pty:exit', s.id); });
