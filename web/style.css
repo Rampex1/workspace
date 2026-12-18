@@ -560,9 +560,9 @@ html.sess-full .bar { -webkit-app-region: no-drag; }
 
 /* loading screen (index.html): the logo comes on like a terminal. The window draws itself, a light runs round it, the
    prompt slides in and the cursor blinks, the whole mark floating. With reduced motion it is just the logo. */
-#boot { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: radial-gradient(circle at center, #0d0d18, #050508 60%); transition: opacity .6s ease; }
-#boot svg { width: 160px; height: 160px; overflow: visible; filter: drop-shadow(0 0 10px rgb(91 140 255 / .45)); animation: boot-float 2.6s ease-in-out infinite; }
-#boot svg * { fill: none; stroke: url(#bootg); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+#boot { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; background: radial-gradient(circle at center, #0d0d18, #050508 60%); transition: opacity .6s ease; }
+#boot .mark { width: 160px; height: 160px; overflow: visible; filter: drop-shadow(0 0 10px rgb(91 140 255 / .45)); animation: boot-float 2.6s ease-in-out infinite; }
+#boot .mark * { fill: none; stroke: url(#bootg); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 #boot .frame { stroke-dasharray: 100; stroke-dashoffset: 0; animation: boot-draw 1.1s cubic-bezier(.6, 0, .3, 1) both; }
 #boot .run { stroke: #fff; stroke-width: 2.5; stroke-dasharray: 10 90; opacity: 0; filter: blur(.6px); animation: boot-run 2.2s linear 1.1s infinite; }
 #boot .chev { stroke-width: 4.5; animation: boot-in .45s ease-out .8s both; }
@@ -571,6 +571,19 @@ html.sess-full .bar { -webkit-app-region: no-drag; }
 @keyframes boot-run { from { stroke-dashoffset: 0; opacity: .85; } to { stroke-dashoffset: -100; opacity: .85; } }
 @keyframes boot-in { from { opacity: 0; transform: translateX(-4px); } }
 @keyframes boot-blink { 50% { opacity: 0; } }
+/* the progress bar, and a little runner on its leading edge, arms and legs swinging */
+#boot .track { --w: 280px; position: relative; width: var(--w); height: 4px; border-radius: 4px; background: #15151f; }
+#boot .fill { width: calc(var(--p, 0) * 100%); height: 100%; border-radius: inherit; transition: width .45s ease-out;
+  background: linear-gradient(90deg, #19e3b6, #5b8cff, #b07bff, #ff5fc8) 0 0 / var(--w) 100%; box-shadow: 0 0 10px rgb(91 140 255 / .6); }
+#boot .runner { position: absolute; bottom: 3px; left: calc(var(--p, 0) * 100%); width: 34px; height: 40px; margin-left: -18px; overflow: visible; transition: left .45s ease-out;
+  fill: none; stroke: #eef2ff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgb(91 140 255 / .9)); animation: boot-bob .2s ease-in-out infinite alternate; }
+#boot .runner circle { fill: #eef2ff; stroke: none; }
+#boot .runner .leg { transform-box: view-box; transform-origin: 11.5px 16.5px; animation: boot-stride .4s ease-in-out infinite alternate; }
+#boot .runner .arm { transform-box: view-box; transform-origin: 12.6px 10.5px; animation: boot-stride .4s ease-in-out infinite alternate-reverse; }
+#boot .runner .l2, #boot .runner .a2 { animation-direction: alternate-reverse; }
+#boot .runner .a2 { animation-direction: alternate; }
+@keyframes boot-stride { from { transform: rotate(-38deg); } to { transform: rotate(38deg); } }
+@keyframes boot-bob { to { transform: translateY(-1.5px); } }
 @keyframes boot-float { 0%, 100% { transform: translateY(4px); } 50% { transform: translateY(-6px); } }
 #boot.gone { opacity: 0; pointer-events: none; }
 
