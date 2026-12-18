@@ -39,6 +39,7 @@ button { font: inherit; color: inherit; }
 #crumbs b { color: var(--ink); font-weight: 600; }
 .live { margin-left: auto; display: flex; align-items: center; gap: 7px; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px oklch(0.8 0.15 150 / .18); }
+.live.ro::before { background: var(--muted); box-shadow: none; }
 .live.busy::before { background: var(--warn); animation: blink 1s infinite; }
 @keyframes blink { 50% { opacity: .3; } }
 .refresh { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line2); background: var(--panel); cursor: pointer; font-size: 15px; }

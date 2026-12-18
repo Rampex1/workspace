@@ -3,13 +3,24 @@ const app = document.getElementById('app');
 const crumbs = document.getElementById('crumbs');
 const live = document.getElementById('live');
 
+// Data source. On localhost: the live server. Elsewhere (the GitHub Pages snapshot) the page is read-only, unless its
+// owner opted in once with ?owner (?owner=0 undoes it) and runs serve.py: then it uses that server and can launch.
+const LOCAL = 'http://localhost:4747/';
+const q = new URLSearchParams(location.search);
+if (q.has('owner')) q.get('owner') === '0' ? localStorage.removeItem('owner') : localStorage.setItem('owner', '1');
+let base = '', owner = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const ready = (owner || !localStorage.getItem('owner') ? Promise.resolve() : fetch(LOCAL + 'app.js', { method: 'HEAD' })
+  .then((r) => { if (r.ok) { base = LOCAL; owner = true; } })
+  .catch(() => toast('serve.py isn\'t running on this machine: showing the snapshot')))
+  .then(() => { if (!owner) { live.textContent = 'read-only'; live.classList.add('ro'); } });
+
 // ---------- helpers ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ACRONYMS = { ai: 'AI', yt: 'YT', modelspec: 'ModelSpec', api: 'API', ui: 'UI', ml: 'ML', llm: 'LLM' };
 /** Display name for a folder: 'system-design' → 'System Design', 'PersonalPortfolio' → 'Personal Portfolio'. */
 const pretty = (n) => n.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-_\s]+/).filter(Boolean)
   .map((w) => ACRONYMS[w.toLowerCase()] || w[0].toUpperCase() + w.slice(1)).join(' ');
-const glyph = (p) => p.logo ? `<img class="glyph" src="${esc(p.logo)}" alt="">` : `<span class="glyph">${esc(p.name[0].toUpperCase())}</span>`;
+const glyph = (p) => p.logo ? `<img class="glyph" src="${esc(base + p.logo)}" alt="">` : `<span class="glyph">${esc(p.name[0].toUpperCase())}</span>`;
 const hue = (name) => { let h = 5381; for (const c of name) h = (h * 33) ^ c.charCodeAt(0); return Math.abs(h * 137) % 360; };
 const acc = (h, a = 1) => `oklch(0.8 0.13 ${h} / ${a})`;
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -71,8 +82,9 @@ function spark(days, h) {
 // ---------- data ----------
 let lastFetch = 0;
 async function api(path) {
+  await ready;
   live.classList.add('busy');
-  try { const r = await fetch(path); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  try { const r = await fetch(base + path); if (!r.ok) throw new Error(r.status); return await r.json(); }
   finally { live.classList.remove('busy'); lastFetch = Date.now(); }
 }
 
@@ -98,7 +110,8 @@ const needsYou = (p) => !p.archived && (p.dirty || p.ahead || p.behind || p.prs 
 async function home() {
   crumbs.innerHTML = '';
   document.title = 'Workspace';
-  const data = await api('/api/projects');
+  const data = await api('api/projects');
+  if (data.exported) live.title = `Snapshot of public repos, ${new Date(data.exported).toLocaleString('en')}`;
   const ps = data.projects.sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
   const all = {};
   const by = {};
@@ -168,7 +181,7 @@ function renderMd(text, name, path, repo) {
   div.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=/gi, ' data-x=');
   const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
   const isRel = (u) => u && !/^([a-z]+:|#|\/)/i.test(u);
-  div.querySelectorAll('img').forEach((img) => { const s = img.getAttribute('src'); if (isRel(s)) img.src = `/raw/${encodeURIComponent(name)}/${dir}${s}`; });
+  div.querySelectorAll('img').forEach((img) => { const s = img.getAttribute('src'); if (isRel(s)) img.src = owner ? `${base}raw/${encodeURIComponent(name)}/${dir}${s}` : `https://raw.githubusercontent.com/${repo}/HEAD/${dir}${s}`; });
   div.querySelectorAll('a').forEach((a) => {
     const href = a.getAttribute('href');
     if (isRel(href) && repo) a.href = `https://github.com/${repo}/blob/HEAD/${dir}${href}`;
@@ -189,7 +202,7 @@ const expanded = new Set();
 
 let cur = null;
 async function project(name, reuse) {
-  const p = reuse && cur?.name === name ? cur : (cur = await api('/api/project/' + encodeURIComponent(name)));
+  const p = reuse && cur?.name === name ? cur : (cur = await api('api/project/' + encodeURIComponent(name)));
   const h = hue(p.name);
   document.documentElement.style.setProperty('--h', h);
   crumbs.innerHTML = `<span>/</span><b>${esc(pretty(p.name))}</b>`;
@@ -232,13 +245,13 @@ async function project(name, reuse) {
           ${p.repo ? `<a class="pill" href="https://github.com/${esc(p.repo)}" target="_blank" rel="noopener">↗ ${esc(p.repo)}</a>` : ''}
           ${p.repo && g.prs.length ? `<a class="pill acc" href="https://github.com/${esc(p.repo)}/pulls" target="_blank" rel="noopener">${g.prs.length} open PR${g.prs.length > 1 ? 's' : ''}</a>` : ''}
           ${p.ci ? `<a class="pill ${p.ci.conclusion === 'success' ? 'ok' : p.ci.conclusion === 'failure' ? 'bad' : 'warn'}" href="${esc(p.ci.url)}" target="_blank" rel="noopener">CI ${esc(p.ci.conclusion || '')}</a>` : ''}
-          <button class="pill" type="button" data-copy="${esc(p.path)}" data-label="path">⧉ copy path</button>
+          ${owner ? `<button class="pill" type="button" data-copy="${esc(p.path)}" data-label="path">⧉ copy path</button>` : ''}
         </div>
-        <div class="launch" role="group" aria-label="Open in Rex">
+        ${owner ? `<div class="launch" role="group" aria-label="Open in Rex">
           <span class="launch-label">Open in Rex</span>
           ${[['claude', 'Claude', 40], ['codex', 'Codex', 250], ['orchestrate', 'Orchestrator', 165]].map(([t, l, hh]) =>
             `<button type="button" data-launch="${t}" style="--th:${hh}"><i></i>${l}</button>`).join('')}
-        </div></div></header>
+        </div>` : ''}</div></header>
 
     ${p.git ? `<div class="tiles">
       <div class="stat"><b>${p.commits.toLocaleString()}</b><span>commits</span></div>
@@ -293,7 +306,7 @@ async function project(name, reuse) {
 async function launch(name, btn) {
   btn.disabled = true;
   try {
-    const r = await fetch('/api/launch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: name, tool: btn.dataset.launch }) });
+    const r = await fetch(base + 'api/launch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: name, tool: btn.dataset.launch }) });
     const res = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
     if (res.error) throw new Error(res.error);
     toast(`${res.tab} opened in Rex · ${res.created ? 'new session ' : ''}${res.session}${res.shown ? '' : ' (switch to it in Rex)'}`);
@@ -310,7 +323,7 @@ async function route(keepScroll) {
     if (m) await project(decodeURIComponent(m[1]));
     else { document.documentElement.style.removeProperty('--h'); await home(); }
   } catch (e) {
-    app.innerHTML = `<div class="empty">Couldn't read that: ${esc(e.message)}. Is <code>python3 serve.py</code> still running?</div>`;
+    app.innerHTML = `<div class="empty">Couldn't read that: ${esc(e.message)}. ${owner ? ' Is <code>python3 serve.py</code> still running?' : ''}</div>`;
   }
   if (keepScroll) scrollTo(0, y); else scrollTo(0, 0);
 }

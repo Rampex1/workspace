@@ -5,14 +5,18 @@
 
 Reads git, the orchestrator's .orchestrate/ runs, STATUS/README files and `gh` (PRs, CI).
 Its one action, POST /api/launch, opens Claude, Codex or the orchestrator in a Rex tab in a project folder.
-Binds to 127.0.0.1, rejects foreign Host headers, and only takes launches from its own page's Origin.
+Binds to 127.0.0.1, rejects foreign Host headers, and only answers its own page's Origin and the public snapshot's (PAGES).
+
+    python3 serve.py --export docs   # read-only snapshot of the public repos, for GitHub Pages (run by .githooks/pre-commit)
 """
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 from collections import Counter
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +26,8 @@ from urllib.parse import unquote, urlparse
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PORT = int(os.environ.get("PORT", 4747))
+PAGES = "https://rampex1.github.io"  # the published snapshot: its page talks to this server when the owner runs it
+ORIGINS = {f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}", PAGES}
 LANGS = {
     ".py": "Python", ".ts": "TypeScript", ".tsx": "TypeScript", ".js": "JavaScript", ".mjs": "JavaScript", ".jsx": "JavaScript",
     ".gd": "GDScript", ".gdshader": "Shader", ".astro": "Astro", ".html": "HTML", ".css": "CSS", ".scss": "CSS", ".sh": "Shell",
@@ -95,8 +101,8 @@ def logo(p):
     """The project's own logo if it has one, else one drawn for it in workspace/logos/, else None (a letter)."""
     rel = next((r for r in LOGO_PATHS if (p / r).is_file()), None)
     if rel:
-        return f"/raw/{p.name}/{rel}"
-    return f"/raw/{HERE.name}/logos/{p.name}.svg" if (HERE / "logos" / f"{p.name}.svg").is_file() else None
+        return f"raw/{p.name}/{rel}"
+    return f"raw/{HERE.name}/logos/{p.name}.svg" if (HERE / "logos" / f"{p.name}.svg").is_file() else None
 
 
 def repo_of(url):
@@ -108,10 +114,11 @@ def gh(repo):
     def fetch():
         prs = sh(ROOT, "gh", "pr", "list", "-R", repo, "--limit", "20", "--json", "number,title,isDraft,headRefName,updatedAt,url,reviewDecision", timeout=12)
         runs = sh(ROOT, "gh", "run", "list", "-R", repo, "-L", "8", "--json", "status,conclusion,workflowName,headBranch,createdAt,url,displayTitle", timeout=12)
+        public = sh(ROOT, "gh", "repo", "view", repo, "--json", "visibility", "-q", ".visibility", timeout=12).strip() == "PUBLIC"
         try:
-            return {"prs": json.loads(prs or "[]"), "runs": json.loads(runs or "[]")}
+            return {"prs": json.loads(prs or "[]"), "runs": json.loads(runs or "[]"), "public": public}
         except ValueError:
-            return {"prs": [], "runs": []}
+            return {"prs": [], "runs": [], "public": public}
     return cached("gh:" + repo, 300, fetch)
 
 
@@ -187,6 +194,7 @@ def summary(p):
     if s["repo"]:
         g = gh(s["repo"])
         s["prs"] = len(g["prs"])
+        s["public"] = g["public"]
         s["ci"] = next(({"conclusion": r.get("conclusion") or r.get("status"), "name": r.get("workflowName"), "url": r.get("url")} for r in g["runs"]), None)
     return s
 
@@ -267,6 +275,43 @@ def launch(p, tool):
     return {"session": label, "created": session is None, "shown": shown, "tab": tab}
 
 
+def listing():
+    try:  # folder names moved to the Archive tab; edit archive.json to change
+        archived = set(json.loads((HERE / "archive.json").read_text()))
+    except (OSError, ValueError):
+        archived = set()
+    with ThreadPoolExecutor(8) as pool:
+        ps = list(pool.map(summary, projects()))
+    for s in ps:
+        s["archived"] = s["name"] in archived
+    return {"root": str(ROOT), "user": git(HERE, "config", "user.name").strip(), "projects": ps}
+
+
+def export(out):
+    """Read-only snapshot for GitHub Pages: the page plus the data of every public GitHub repo. Private repos,
+    and any repo whose visibility gh can't confirm, are left out. Home-folder paths become ~."""
+    out = Path(out).resolve()
+    data = listing()
+    del data["root"]
+    data["projects"] = [p for p in data["projects"] if p.get("public")]
+    data["exported"] = datetime.now().astimezone().isoformat(timespec="minutes")
+    with ThreadPoolExecutor(8) as pool:
+        details = list(pool.map(lambda p: detail(ROOT / p["name"]), data["projects"]))
+    shutil.rmtree(out, ignore_errors=True)
+    shutil.copytree(HERE / "web", out)
+    (out / ".nojekyll").touch()  # serve api/ files as they are
+    (out / "api" / "project").mkdir(parents=True)
+    home = json.dumps(str(Path.home()))[1:-1]
+    dump = lambda f, obj: f.write_text(json.dumps(obj).replace(home, "~"))
+    dump(out / "api" / "projects", data)
+    for p, d in zip(data["projects"], details):
+        dump(out / "api" / "project" / p["name"], d)
+        if p["logo"]:
+            (out / p["logo"]).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / p["logo"][4:], out / p["logo"])
+    print(f"Exported {len(details)} public projects → {out}")
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(HERE / "web"), **k)
@@ -274,9 +319,23 @@ class Handler(SimpleHTTPRequestHandler):
     def local(self):
         return self.headers.get("Host", "").rsplit(":", 1)[0] in ("localhost", "127.0.0.1")
 
+    def end_headers(self):
+        if self.headers.get("Origin") == PAGES:  # the public page, opened by the owner on this machine
+            self.send_header("Access-Control-Allow-Origin", PAGES)
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+        super().end_headers()
+
+    def do_OPTIONS(self):  # CORS / local-network preflight from the public page
+        if not self.local() or self.headers.get("Origin") != PAGES:
+            return self.send_error(403)
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
     def do_POST(self):
-        # Only our own page may launch: other sites can't forge Origin, and the Host check stops DNS rebinding.
-        if not self.local() or self.headers.get("Origin") not in (f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"):
+        # Only our own pages may launch: other sites can't forge Origin, and the Host check stops DNS rebinding.
+        if not self.local() or self.headers.get("Origin") not in ORIGINS:
             return self.send_error(403)
         if urlparse(self.path).path != "/api/launch":
             return self.send_error(404)
@@ -298,15 +357,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = unquote(urlparse(self.path).path)
         names = {d.name for d in projects()}
         if path == "/api/projects":
-            try:  # folder names moved to the Archive tab; edit archive.json to change
-                archived = set(json.loads((HERE / "archive.json").read_text()))
-            except (OSError, ValueError):
-                archived = set()
-            with ThreadPoolExecutor(8) as pool:
-                ps = list(pool.map(summary, projects()))
-            for s in ps:
-                s["archived"] = s["name"] in archived
-            return self.json({"root": str(ROOT), "user": git(HERE, "config", "user.name").strip(), "projects": ps})
+            return self.json(listing())
         if path.startswith("/api/project/"):
             name = path.split("/", 3)[3]
             return self.json(detail(ROOT / name)) if name in names else self.send_error(404)
@@ -335,5 +386,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--export"]:
+        sys.exit(export(sys.argv[2] if len(sys.argv) > 2 else HERE / "docs"))
     print(f"Workspace → http://localhost:{PORT}  (reading {ROOT})")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
