@@ -563,3 +563,19 @@ html.sess-full .bar { -webkit-app-region: no-drag; }
   animation: boot-pulse 3.2s ease-in-out infinite; }
 @keyframes boot-pulse { 50% { transform: scale(1.06); box-shadow: 0 0 0 1.5px hsl(300 100% 80% / .9), 0 0 34px 10px hsl(300 100% 62% / .5), 0 0 120px 40px hsl(200 100% 60% / .3), inset 0 0 28px hsl(300 100% 72% / .4); } }
 #boot.gone { opacity: 0; transform: scale(1.15); pointer-events: none; }
+
+/* project page: README, agents, commits and the side panels stand out without more borders: a lit top edge in the
+   project's colour, a faint wash under it, bigger headings. The neon full borders stay on sessions and the calendar. */
+.p-grid .panel { position: relative; background: linear-gradient(180deg, color-mix(in oklab, var(--acc) 9%, var(--panel)), var(--panel) 160px); box-shadow: 0 12px 32px -18px rgb(0 0 0 / .7); }
+.p-grid .panel::before { content: ""; position: absolute; top: -1px; left: 18px; right: 18px; height: 2px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--acc) 20%, var(--acc) 80%, transparent); box-shadow: 0 0 14px 1px color-mix(in oklab, var(--acc) 80%, transparent), 0 0 34px color-mix(in oklab, var(--acc) 35%, transparent); }
+.p-grid .ph { align-items: center; }
+.p-grid .ph h2 { display: inline-flex; align-items: center; gap: 9px; font: 700 15.5px var(--display); letter-spacing: -.005em; }
+.p-grid .ph h2::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--acc); box-shadow: 0 0 8px var(--acc); }
+.p-grid .ph .count, .p-grid .tabs .count { padding: 1px 7px; border-radius: 999px; background: color-mix(in oklab, var(--acc) 14%, transparent); color: color-mix(in oklab, var(--acc) 80%, var(--ink)); font-size: 11px; }
+.p-grid .tabs button { font: 700 15px var(--display); padding: 8px 14px 10px; }
+.p-grid .tabs button.on { color: var(--ink); text-shadow: 0 0 14px color-mix(in oklab, var(--acc) 55%, transparent); box-shadow: 0 10px 14px -12px var(--acc); }
+.p-grid .commits .c { font-size: 14.5px; padding: 8px 0; }
+.p-grid .commits .sha { font-size: 12.5px; }
+.p-grid .commits .day { color: color-mix(in oklab, var(--acc) 70%, var(--muted)); }
+.p-grid .list { font-size: 13.5px; }
