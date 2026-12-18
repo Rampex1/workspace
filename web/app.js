@@ -616,8 +616,8 @@ async function mountSessions(project, focus) {
     [...all].sort((a, b) => (with_(b.name) > 0) - (with_(a.name) > 0)).map((x) => `<option value="${esc(x.name)}"${x.name === project ? ' selected' : ''}>${esc(pretty(x.name))}${with_(x.name) && x.name !== project ? ` · ${with_(x.name)} running` : ''}</option>`).join('')}</select></label>`;
   box.innerHTML = `<div class="ph"><h2>${fullSessions ? switcher : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
     const [label, hh] = TOOL_NAMES[s.tool]; n[s.tool] = (n[s.tool] || 0) + 1;
-    s.name = label + (n[s.tool] > 1 ? ' ' + n[s.tool] : '');
-    return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}"><i></i>${s.name}${s.bell ? icon('bell') : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
+    s.name = s.title || label + (n[s.tool] > 1 ? ' ' + n[s.tool] : '');
+    return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}" title="Double-click to rename"><i></i>${esc(s.name)}${s.bell ? icon('bell') : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
   }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
   box.querySelector('.full-btn').addEventListener('click', () => toggleFull());
   box.querySelector('.stab-add').addEventListener('click', () => newSession(project, 'shell'));
@@ -634,7 +634,11 @@ async function mountSessions(project, focus) {
     box.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', () => newSession(project, b.dataset.start)));
     return;
   }
-  box.querySelectorAll('[data-sid]').forEach((b) => b.addEventListener('click', () => { activeSession[project] = +b.dataset.sid; mountSessions(project, true); }));
+  box.querySelectorAll('[data-sid]').forEach((b) => b.addEventListener('click', (e) => {
+    const s = sessions.get(+b.dataset.sid);
+    if (e.detail === 2) return renameSession(b, s, project); // double-click: type a name; empty puts the default back
+    if (activeSession[project] !== s.id) { activeSession[project] = s.id; mountSessions(project, true); }
+  }));
   box.querySelectorAll('[data-kill]').forEach((b) => b.addEventListener('click', () => {
     const s = sessions.get(+b.dataset.kill); desk.kill(s.id); s.term?.dispose(); sessions.delete(s.id); mountSessions(project);
   }));
@@ -656,6 +660,18 @@ async function mountSessions(project, focus) {
   const fit = () => { if (cur.el.isConnected) cur.fit.fit(); };
   fit(); new ResizeObserver(fit).observe(slot);
   if (focus) cur.term.focus();
+}
+
+// ponytail: the name lives in this window only; send it to ptyd (like the bell) if it must survive an app restart.
+function renameSession(b, s, project) {
+  const input = document.createElement('input');
+  input.className = 'stab-name'; input.value = s.name; input.size = Math.max(s.name.length, 6); input.setAttribute('aria-label', 'Session name');
+  b.replaceWith(input); input.focus(); input.select();
+  let done = false;
+  const end = (save) => { if (done) return; done = true; if (save) s.title = input.value.trim().slice(0, 40); mountSessions(project, true); };
+  input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); });
+  input.addEventListener('input', () => { input.size = Math.max(input.value.length, 6); });
+  input.addEventListener('blur', () => end(true));
 }
 
 // Commit and push: Claude reads the changes and says what they do in plain words, writes the message; you confirm.
