@@ -121,7 +121,6 @@ html.app[data-theme="tokyo-night"] .attn[aria-pressed="true"] { box-shadow: 0 0 
 .card:hover::before { opacity: 1; }
 .card-top { display: flex; align-items: center; gap: 12px; }
 .card-top h3 { margin: 0; font: 700 17px/1.2 var(--display); letter-spacing: -.01em; }
-.card-top .branch { font: 500 11.5px var(--mono); color: var(--muted); display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-top .when { margin-left: auto; align-self: flex-start; }
 .card .desc { margin: 0; font-size: 13.5px; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.9em; }
 .card .last { font-size: 13px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

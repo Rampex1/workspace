@@ -268,7 +268,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
           const h = hue(p.name);
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}" data-p="${esc(p.name)}">
             <div class="card-top">${glyph(p)}
-              <div style="min-width:0"><h3>${esc(pretty(p.name))}</h3><span class="branch">${p.git ? '⎇ ' + esc(p.branch) : 'not a git repo'}</span></div>
+              <div style="min-width:0"><h3>${esc(pretty(p.name))}</h3></div>
               <span class="when">${rel(lastAt(p))}</span>${filter === 'resources' && p.site ? `<button type="button" class="site-btn" data-site="${esc(p.site)}" title="Open the website" aria-label="Open the ${esc(pretty(p.name))} website">${icon('link')}</button>` : ''}${pinButton(p.name)}</div>
             <p class="desc">${esc(p.desc) || '<span style="color:var(--muted)">No README yet.</span>'}</p>
             ${p.git ? `<div class="spark" title="${sumDays(p.days, 30)} commits in the last 30 days">${spark(p.days, 'var(--h)')}</div>` : ''}
@@ -424,7 +424,7 @@ async function project(name, reuse) {
       : `<a class="gh-link" href="https://github.com/${esc(p.repo)}" target="_blank" rel="noopener" title="${esc(p.repo)} on GitHub" aria-label="${esc(p.repo)} on GitHub">${icon('github')}</a>`) : ''}
       <div><h1>${esc(pretty(p.name))}</h1><p>${esc(p.desc) || 'No README yet.'}</p>
         <div class="chips">
-          ${p.git ? `<span class="pill acc">⎇ ${esc(p.branch)}</span>` : '<span class="pill">not a git repo</span>'}
+          ${p.git ? '' : '<span class="pill">not a git repo</span>'}
           ${owner && p.git && p.dirty ? `<button type="button" class="pill commit-btn" title="See what changed, then commit and push it">${icon('upload')}Commit &amp; push ${p.dirty} change${p.dirty > 1 ? 's' : ''}</button>` : ''}
           ${p.site ? `<a class="pill acc" href="${esc(p.site)}" target="_blank" rel="noopener" title="${esc(p.site)}">↗ Website</a>` : ''}
           ${p.repo && g.prs.length ? `<a class="pill acc" href="https://github.com/${esc(p.repo)}/pulls" target="_blank" rel="noopener">${g.prs.length} open PR${g.prs.length > 1 ? 's' : ''}</a>` : ''}
