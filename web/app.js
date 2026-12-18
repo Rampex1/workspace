@@ -36,6 +36,10 @@ const ICONS = {
   dev: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   resources: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   attention: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  sprout: '<path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
@@ -337,16 +341,20 @@ async function project(name, reuse) {
           <span class="launch-label">${desk ? 'New session' : 'Open in Rex'}</span>
           ${Object.entries(TOOL_NAMES).filter(([t]) => desk || t !== 'shell').map(([t, [l, hh]]) =>
             `<button type="button" data-launch="${t}" style="--th:${hh}"><i></i>${l}</button>`).join('')}
-        </div>` : ''}</div></header>
+        </div>` : `<div class="launch locked" role="group" aria-label="New session (owner only)">
+          <span class="launch-label">New session</span>
+          ${Object.entries(TOOL_NAMES).map(([t, [l, hh]]) => `<button type="button" data-locked style="--th:${hh}" aria-disabled="true" title="Read-only: only the owner can start sessions"><i></i>${l}</button>`).join('')}
+          <span class="lock-note">${icon('lock')}<span><b>Owner only.</b> In my desktop app these open Claude, Codex or a shell right inside the project, as live tabs.</span></span>
+        </div>`}</div></header>
     ${desk ? '<section class="panel sessions" id="sessions" hidden></section>' : ''}
 
     ${p.git ? `<div class="tiles">
-      <div class="stat"><b>${p.commits.toLocaleString()}</b><span>commits</span></div>
-      <div class="stat"><b>${sumDays(p.days, 30)}</b><span>last 30 days</span></div>
-      <div class="stat"><b>${p.first ? age(p.first) : '—'}</b><span>age</span></div>
-      <div class="stat"><b>${(p.files || 0).toLocaleString()}</b><span>tracked files</span></div>
-      <div class="stat ${p.dirty ? 'warn' : ''}"><b>${p.dirty}</b><span>uncommitted</span></div>
-      <div class="stat ${p.unpushed?.length ? 'warn' : ''}"><b>${p.unpushed?.length || 0}</b><span>unpushed</span></div>
+      <div class="stat">${icon('branch')}<b>${p.commits.toLocaleString()}</b><span>commits</span></div>
+      <div class="stat s30"><b>${sumDays(p.days, 30)}</b><span>last 30 days</span><div class="spark" title="Commits per day, last 30 days">${spark(p.days, h)}</div></div>
+      <div class="stat">${icon('sprout')}<b>${p.first ? age(p.first) : '—'}</b><span>age</span></div>
+      <div class="stat">${icon('file')}<b>${(p.files || 0).toLocaleString()}</b><span>tracked files</span></div>
+      <div class="stat ${p.dirty ? 'warn' : ''}">${icon('layers')}<b>${p.dirty}</b><span>uncommitted</span></div>
+      <div class="stat ${p.unpushed?.length ? 'warn' : ''}">${icon('upload')}<b>${p.unpushed?.length || 0}</b><span>unpushed</span></div>
     </div>
     <section class="panel cal"><div class="ph"><h2>Activity</h2><span class="count">all branches</span><span class="right">last commit ${rel(p.recent?.[0]?.at)}</span></div>
       ${calendar(p.days, h)}${p.langs?.length ? `<div style="margin-top:16px">${langBar(p.langs, true)}</div>` : ''}</section>` : ''}
@@ -389,6 +397,7 @@ async function project(name, reuse) {
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { docTab[name] = b.dataset.tab; project(name, true); }));
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
   app.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => (desk ? newSession(p.name, b.dataset.launch) : launch(p.name, b))));
+  app.querySelectorAll('[data-locked]').forEach((b) => b.addEventListener('click', () => toast('Read-only: sessions only start in the owner\u2019s desktop app')));
   if (desk) mountSessions(p.name, typing);
 }
 

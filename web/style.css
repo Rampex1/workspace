@@ -175,6 +175,12 @@ button.pill:hover { border-color: var(--line2); color: var(--ink); }
 .launch button:hover { border-color: oklch(0.78 0.14 var(--th) / .6); background: oklch(0.78 0.14 var(--th) / .08); }
 .launch button:active { transform: translateY(1px); }
 .launch button:disabled { opacity: .5; cursor: progress; }
+/* visitors see the session buttons, locked, with what they do */
+.launch.locked button { cursor: not-allowed; opacity: .55; filter: saturate(.6); }
+.launch.locked button:hover { border-color: var(--line2); background: var(--panel); }
+.lock-note { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; max-width: 430px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.lock-note .ic { display: block; flex: none; width: 15px; height: 15px; color: var(--warn); }
+.lock-note b { color: var(--ink2); font-weight: 600; }
 .me { display: flex; align-items: center; gap: 22px; }
 .avatar { position: relative; flex: none; width: 92px; height: 92px; border-radius: 50%; padding: 3px;
   background: conic-gradient(from 200deg, oklch(0.8 0.13 165), oklch(0.78 0.14 250), oklch(0.8 0.14 40), oklch(0.8 0.13 165)); }
@@ -394,3 +400,16 @@ html.app[data-theme="tokyo-night"] .new-btn { box-shadow: 0 0 12px -4px var(--in
 html.app[data-theme="tokyo-night"] .new-btn:hover { box-shadow: 0 0 16px -3px var(--info); }
 html.app[data-theme="tokyo-night"] .new-btn .ic { filter: drop-shadow(0 0 4px var(--info)); }
 html.app[data-theme="tokyo-night"] .new-form input { box-shadow: 0 0 12px -4px var(--info); }
+
+/* project stats: one strip, no boxes; icons in the project's colour, the 30-day tile carries its sparkline */
+.tiles { gap: 0; padding: 12px 0; border-block: 1px solid var(--line); }
+.tiles .stat { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-content: center; padding: 4px 18px; background: none; border: 0; border-radius: 0; }
+.tiles .stat + .stat { border-left: 1px solid var(--line); }
+.tiles .stat .ic { display: block; grid-row: span 2; align-self: center; width: 22px; height: 22px; color: var(--acc); }
+.tiles .stat.warn .ic { color: var(--warn); }
+.tiles .stat b { font-size: 26px; }
+.tiles .s30 { grid-template-columns: 1fr; }
+.tiles .s30 .spark svg { height: 18px; margin-top: 6px; }
+html.app[data-theme="tokyo-night"] .tiles .stat .ic { filter: drop-shadow(0 0 5px color-mix(in oklab, currentColor 60%, transparent)); }
+html.app[data-theme="tokyo-night"] .tiles .stat.warn b { color: var(--ink); } /* the icon carries the warning, as in the home strip */
+@media (max-width: 980px) { .tiles .stat:nth-child(4) { border-left: 0; } .tiles .stat:nth-child(n+4) { margin-top: 12px; } }
