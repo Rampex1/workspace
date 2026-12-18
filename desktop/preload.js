@@ -1,4 +1,4 @@
-// The page's only bridge to the app: terminal sessions, and full screen for them.
+// The page's only bridge to the app: terminal sessions, full screen for them, and listening for a tab's name.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('desktop', {
   spawn: (project, tool, opts) => ipcRenderer.invoke('pty:spawn', project, tool, opts),
@@ -13,4 +13,7 @@ contextBridge.exposeInMainWorld('desktop', {
   onState: (fn) => ipcRenderer.on('pty:state', (_, id, state) => fn(id, state)),
   onGoto: (fn) => ipcRenderer.on('pty:goto', (_, id) => fn(id)),
   seen: (id) => ipcRenderer.send('pty:seen', id),
+  listen: (on) => ipcRenderer.send('voice:listen', on),
+  onHeard: (fn) => ipcRenderer.on('voice:heard', (_, text) => fn(text)),
+  onVoiceError: (fn) => ipcRenderer.on('voice:error', (_, why) => fn(why)),
 });

@@ -1,9 +1,10 @@
 // Workspace desktop: the dashboard (serve.py) in a window, with terminal sessions.
 // The sessions live in ptyd.js, a small background process, so they survive page reloads and app restarts.
-const { app, BrowserWindow, Menu, Notification, ipcMain, shell, session } = require('electron');
-const { spawn } = require('child_process');
+const { app, BrowserWindow, Menu, Notification, ipcMain, shell, session, systemPreferences } = require('electron');
+const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const net = require('net');
+const os = require('os');
 const path = require('path');
 
 const HERE = path.resolve(__dirname, '..'); // workspace/
@@ -129,6 +130,68 @@ ipcMain.on('pty:seen', (e, id) => { // the page shows this session now
   if (s?.unseen) { s.unseen = false; badge(); }
 });
 
+// ---------- listening: say a tab's name, then what it should do ("Claude 2, run the tests") ----------
+// ffmpeg hears the mic all the time; a pause ends what you said; whisper.cpp (on this Mac, no cloud) writes it down,
+// and the page types it into the tab you named. Speech that names no tab is dropped.
+const MODEL = path.join(os.homedir(), '.cache/whisper/ggml-large-v3-turbo-q5_0.bin'); // the orchestrator's voice model
+const BREW = { ...process.env, PATH: `${process.env.PATH}:/opt/homebrew/bin:/usr/local/bin` }; // a Finder launch has a bare PATH
+const RATE = 16000, FRAME = RATE / 50; // 20 ms frames of 16-bit mono
+const GATE = +process.env.WORKSPACE_VOICE_GATE || 3; // calibration knob: how much louder than the room counts as talking
+const NOISE = /\[[A-Z _]+\]|\([a-z ]+\)/g; // whisper's [BLANK_AUDIO], (music) and the like
+let ear = null, queue = Promise.resolve(), tmp;
+const wav = (pcm) => {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+};
+// ponytail: whisper-cli loads the model per phrase (~1-2 s); keep a whisper-server running if that lag bothers you.
+const transcribe = (pcm) => (queue = queue.then(() => new Promise((done) => {
+  tmp ||= fs.mkdtempSync(path.join(os.tmpdir(), 'workspace-voice-'));
+  const f = path.join(tmp, 'said.wav');
+  fs.writeFileSync(f, wav(pcm));
+  execFile('whisper-cli', ['-m', MODEL, '-f', f, '-nt', '-np', '-l', 'en'], { env: BREW, timeout: 60_000 }, (err, out) => {
+    fs.rmSync(f, { force: true });
+    const text = err ? '' : out.replace(NOISE, '').split(/\s+/).join(' ').trim();
+    if (text) send('voice:heard', text);
+    done();
+  });
+})));
+async function listen(on) {
+  const old = ear; ear = null; old?.kill();
+  if (!on) return;
+  if (!fs.existsSync(MODEL)) return send('voice:error', `it needs the speech model at ${MODEL}`);
+  if (process.platform === 'darwin' && !(await systemPreferences.askForMediaAccess('microphone'))) return send('voice:error', 'the microphone is off for Workspace (System Settings → Privacy → Microphone)');
+  const ff = (ear = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'avfoundation', '-i', ':default', '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-'], { env: BREW }));
+  // ponytail: a plain loudness gate that follows the room; a steady loud noise (music) keeps it "talking", Silero VAD if that bites.
+  let rest = Buffer.alloc(0), floor = 200, said = null, quiet = 0, voiced = 0, why = '';
+  const ring = []; // the last 0.3 s before you start, so the first word isn't clipped
+  ff.stdout.on('data', (d) => {
+    rest = Buffer.concat([rest, d]);
+    for (; rest.length >= FRAME * 2; rest = rest.subarray(FRAME * 2)) {
+      const f = Buffer.from(rest.subarray(0, FRAME * 2));
+      let sum = 0;
+      for (let i = 0; i < f.length; i += 2) sum += f.readInt16LE(i) ** 2;
+      const rms = Math.sqrt(sum / FRAME), loud = rms > Math.max(floor * GATE, 300);
+      if (!said) {
+        if (loud) { said = [...ring.splice(0), f]; quiet = 0; voiced = 1; continue; }
+        floor = floor * 0.95 + rms * 0.05; ring.push(f); if (ring.length > 15) ring.shift();
+        continue;
+      }
+      said.push(f);
+      if (loud) voiced++, (quiet = 0); else quiet++;
+      if (quiet >= 40 || said.length >= 1000) { // 0.8 s of quiet ends it; 20 s at most
+        if (voiced >= 15) transcribe(Buffer.concat(said)); // 0.3 s of voice, or it was a click
+        said = null;
+      }
+    }
+  });
+  ff.stderr.on('data', (d) => (why = (why + d).slice(-300)));
+  ff.on('error', (e) => (why = e.code === 'ENOENT' ? 'it needs ffmpeg: brew install ffmpeg' : e.message));
+  ff.on('close', () => { if (ear === ff) { ear = null; send('voice:error', why.trim() || 'the microphone stopped'); } });
+}
+ipcMain.on('voice:listen', (e, on) => { if (ours(e)) listen(!!on); });
+
 // Keeps the public site in step with this machine: serve.py --publish pushes the snapshot only when it changed.
 function publish() {
   if (publishing) return;
@@ -157,4 +220,4 @@ app.whenReady().then(async () => {
   session.defaultSession.clearCache().finally(() => win.loadURL(URL)); // never start on a stale copy of the page
 });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => { server?.kill(); }); // sessions stay with ptyd.js, and come back when the app reopens
+app.on('will-quit', () => { server?.kill(); listen(false); }); // sessions stay with ptyd.js, and come back when the app reopens

@@ -40,6 +40,7 @@ const ICONS = {
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
   upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   expand: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
   shrink: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>',
@@ -498,6 +499,49 @@ function paintSessions() {
   if (!here() && document.querySelector('.home-grid')) home(false, true); // home: the strip and the cards' pills
 }
 const liveSessions = () => [...sessions.values()].filter((s) => !s.exited);
+// Tab names: yours (double-click a tab), else the tool's, numbered within the project: Claude, Claude 2, …
+function nameSessions() {
+  const n = {};
+  for (const s of sessions.values()) { const k = s.project + '/' + s.tool; n[k] = (n[k] || 0) + 1; s.name = s.title || TOOL_NAMES[s.tool][0] + (n[k] > 1 ? ' ' + n[k] : ''); }
+}
+
+// Listening (the mic button): start with a tab's name, then say what it should do: "Claude 2, run the tests".
+// Only that tab gets it, typed in and sent; speech that names no tab goes nowhere.
+const HEARD_AS = { cloud: 'claude', claud: 'claude', clawed: 'claude', clod: 'claude', codec: 'codex', codecs: 'codex', kodex: 'codex',
+  one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10' }; // what whisper writes for them
+const spoken = (t) => [...t.matchAll(/\p{L}+|\p{N}+/gu)].map((m) => ({ w: HEARD_AS[m[0].toLowerCase()] || m[0].toLowerCase(), end: m.index + m[0].length }));
+function addressed(text, list, project) { // → { to: the tabs named (longest name wins; one wanted), what: the rest, as said }
+  const said = spoken(text);
+  while (/^(hey|hi|ok|okay|yo)$/.test(said[0]?.w)) said.shift();
+  let to = [], k = 0;
+  for (const s of list) {
+    const n = spoken(s.name).map((x) => x.w);
+    if (!n.length || n.length < k || n.length >= said.length || n.some((w, i) => w !== said[i].w)) continue;
+    if (n.length > k) (to = []), (k = n.length);
+    to.push(s);
+  }
+  const here_ = to.filter((s) => s.project === project); // same name in several projects: the one on screen
+  if (here_.length) to = here_;
+  return { to, what: k ? text.slice(said[k - 1].end).replace(/^[\s\p{P}]+/u, '').trim() : '' };
+}
+let listening = false;
+function listen(on) {
+  listening = on; localStorage.setItem('listen', on ? '1' : '');
+  desk.listen(on); refreshSessions();
+}
+if (desk?.listen) {
+  desk.onHeard((text) => {
+    nameSessions();
+    const { to, what } = addressed(text, liveSessions(), here());
+    if (to.length > 1) return toast(`More than one tab is called ${to[0].name}: open its project, or rename one.`);
+    if (!to.length || !what) return;
+    desk.write(to[0].id, what);
+    setTimeout(() => desk.write(to[0].id, '\r'), 300); // apart, so Claude and Codex take it as Enter, not part of a paste
+    toast(`${to[0].name} ← ${what}`);
+  });
+  desk.onVoiceError((why) => { listening = false; localStorage.setItem('listen', ''); toast(`Stopped listening: ${why}`); refreshSessions(); });
+  if (localStorage.getItem('listen')) (listening = true), desk.listen(true); // it stays on across reloads and restarts
+}
 function runningHtml(ps) {
   const live = liveSessions();
   if (!live.length) return '';
@@ -631,7 +675,7 @@ async function mountSessions(project, focus) {
   if (list.length && (!cur || cur.project !== project)) cur = list[list.length - 1], activeSession[project] = cur.id;
   if (!list.length) cur = null;
   if (document.hasFocus()) desk.seen(cur?.id ?? null);
-  const n = {};
+  nameSessions();
   box.classList.toggle('full', fullSessions);
   if (!fullSessions) document.documentElement.classList.remove('sess-full');
   const all = cache.get('api/projects')?.projects || [], with_ = (n) => liveSessions().filter((s) => s.project === n).length;
@@ -639,11 +683,11 @@ async function mountSessions(project, focus) {
   const switcher = `<label class="proj-switch">${glyph(all.find((x) => x.name === project) || { name: project })}<select aria-label="Switch project">${
     [...all].sort((a, b) => (with_(b.name) > 0) - (with_(a.name) > 0)).map((x) => `<option value="${esc(x.name)}"${x.name === project ? ' selected' : ''}>${esc(pretty(x.name))}${with_(x.name) && x.name !== project ? ` · ${with_(x.name)} running` : ''}</option>`).join('')}</select></label>`;
   box.innerHTML = `<div class="ph"><h2>${fullSessions ? switcher : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
-    const [label, hh] = TOOL_NAMES[s.tool]; n[s.tool] = (n[s.tool] || 0) + 1;
-    s.name = s.title || label + (n[s.tool] > 1 ? ' ' + n[s.tool] : '');
+    const hh = TOOL_NAMES[s.tool][1];
     return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}" title="Double-click to rename"><i></i>${esc(s.name)}${s.bell ? icon('bell') : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
-  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
+  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${desk.listen ? `<button type="button" class="bell-btn mic-btn" aria-pressed="${listening}" title="${listening ? 'Listening: start with a tab\'s name (&quot;Claude 2, run the tests&quot;). Click to stop' : 'Listen: say a tab\'s name, then what it should do'}">${icon('mic')}</button>` : ''}${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
   box.querySelector('.full-btn').addEventListener('click', () => toggleFull());
+  box.querySelector('.mic-btn')?.addEventListener('click', () => listen(!listening));
   box.querySelector('.stab-add').addEventListener('click', () => newSession(project, 'shell'));
   box.querySelector('.bell-btn')?.addEventListener('click', async () => { // phone notifications for this session (the Telegram Stop hook)
     const s = cur, on = !s.bell, r = await desk.bell(s.id, on, `${pretty(project)} · ${s.name}`).catch(() => null);
