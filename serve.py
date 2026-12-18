@@ -287,7 +287,7 @@ def listing():
         ps = list(pool.map(summary, projects()))
     for s in ps:
         s["group"] = next((g for g, names in groups.items() if s["name"] in names), "projects")
-    return {"root": str(ROOT), "user": git(HERE, "config", "user.name").strip(), "projects": ps}
+    return {"root": str(ROOT), "projects": ps}
 
 
 def export(out):
