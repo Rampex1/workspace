@@ -300,6 +300,9 @@ def export(out):
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(HERE / "web", out)
     (out / ".nojekyll").touch()  # serve api/ files as they are
+    v = datetime.now().strftime("%Y%m%d%H%M%S")  # Pages caches files 10 min: a new name per export gets past that
+    index = out / "index.html"
+    index.write_text(read(index).replace('href="style.css"', f'href="style.css?v={v}"').replace('src="app.js"', f'src="app.js?v={v}"'))
     (out / "api" / "project").mkdir(parents=True)
     home = json.dumps(str(Path.home()))[1:-1]
     dump = lambda f, obj: f.write_text(json.dumps(obj).replace(home, "~"))
