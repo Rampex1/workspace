@@ -700,7 +700,7 @@ async function mountSessions(project, focus) {
   const g = (n) => glyph(all.find((x) => x.name === n) || { name: n });
   const open = [project, ...new Set(liveSessions().map((s) => s.project).filter((n) => n !== project))];
   const switcher = `<button type="button" class="proj-switch" popovertarget="proj-menu" title="Switch to another project with open sessions">${g(project)}${esc(pretty(project))}</button>`
-    + `<div id="proj-menu" class="proj-menu" popover>${open.map((n) => `<button type="button" data-proj="${esc(n)}" aria-current="${n === project}">${g(n)}<b>${esc(pretty(n))}</b><span>${with_(n)} open</span></button>`).join('')}</div>`;
+    + `<div id="proj-menu" class="proj-menu" popover>${open.map((n) => `<button type="button" data-proj="${esc(n)}" aria-current="${n === project}">${g(n)}<b>${esc(pretty(n))}</b><em>${with_(n)} open</em></button>`).join('')}</div>`;
   box.innerHTML = `<div class="ph"><h2>${fullSessions ? switcher : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
     const hh = TOOL_NAMES[s.tool][1];
     return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}" title="Double-click to rename"><i></i>${esc(s.name)}${s.bell ? icon('bell') : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;

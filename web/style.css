@@ -484,9 +484,9 @@ html.sess-full .bar { -webkit-app-region: no-drag; }
 .proj-menu { position-anchor: --proj; top: anchor(bottom); left: anchor(left); margin: 6px 0 0; min-width: max(260px, anchor-size(width)); padding: 6px; border: 1px solid var(--line2); border-radius: 14px;
   background: var(--panel2); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .45), 0 2px 8px rgb(0 0 0 / .3); }
 .proj-menu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: 500 14.5px var(--sans); text-align: left; cursor: pointer; }
-.proj-menu button .glyph { width: 26px; height: 26px; border-radius: 7px; font-size: 13px; }
+.proj-menu button .glyph { flex: none; width: 26px; height: 26px; border-radius: 7px; font-size: 13px; }
 .proj-menu b { font-weight: 600; }
-.proj-menu span { margin-left: auto; font: 500 12px var(--mono); color: var(--muted); }
+.proj-menu em { margin-left: auto; padding-left: 16px; font: 500 12px var(--mono); font-style: normal; color: var(--muted); }
 .proj-menu button:hover, .proj-menu button:focus-visible { background: color-mix(in oklab, var(--acc) 14%, transparent); outline: none; }
 .proj-menu button[aria-current="true"] b { color: var(--acc); }
 .sess-empty { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--muted); }
