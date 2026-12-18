@@ -118,11 +118,15 @@ def gh(repo):
     def fetch():
         prs = sh(ROOT, "gh", "pr", "list", "-R", repo, "--limit", "20", "--json", "number,title,isDraft,headRefName,updatedAt,url,reviewDecision", timeout=12)
         runs = sh(ROOT, "gh", "run", "list", "-R", repo, "-L", "8", "--json", "status,conclusion,workflowName,headBranch,createdAt,url,displayTitle", timeout=12)
-        public = sh(ROOT, "gh", "repo", "view", repo, "--json", "visibility", "-q", ".visibility", timeout=12).strip() == "PUBLIC"
+        public, site = (sh(ROOT, "gh", "repo", "view", repo, "--json", "visibility,homepageUrl", "-q", '.visibility + " " + .homepageUrl', timeout=12).split() + ["", ""])[:2]
+        public = public == "PUBLIC"
+        # its website: the repo's homepage, else its GitHub Pages site
+        site = site or sh(ROOT, "gh", "api", f"repos/{repo}/pages", "-q", ".html_url", timeout=12).strip()
+        site = site if site.startswith("https://") else ""
         try:
-            return {"prs": json.loads(prs or "[]"), "runs": json.loads(runs or "[]"), "public": public}
+            return {"prs": json.loads(prs or "[]"), "runs": json.loads(runs or "[]"), "public": public, "site": site}
         except ValueError:
-            return {"prs": [], "runs": [], "public": public}
+            return {"prs": [], "runs": [], "public": public, "site": site}
     return cached("gh:" + repo, 300, fetch)
 
 
@@ -355,6 +359,7 @@ def summary(p):
         g = gh(s["repo"])
         s["prs"] = len(g["prs"])
         s["public"] = g["public"]
+        s["site"] = g["site"]
         s["ci"] = next(({"conclusion": r.get("conclusion") or r.get("status"), "name": r.get("workflowName"), "url": r.get("url")} for r in g["runs"]), None)
     return s
 
