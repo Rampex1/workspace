@@ -45,6 +45,7 @@ ipcMain.handle('pty:spawn', (e, project, tool, opts = {}) => {
   sessions.set(s.id, s);
   return { id: s.id, project, tool, exited: false };
 });
+ipcMain.on('win:full', (e, on) => { if (ours(e)) win?.setFullScreen(!!on); });
 ipcMain.handle('pty:list', (e) => (ours(e) ? [...sessions.values()].map(({ proc, ...s }) => s) : []));
 ipcMain.on('pty:write', (e, id, data) => { if (ours(e)) sessions.get(id)?.proc.write(data); });
 ipcMain.on('pty:resize', (e, id, cols, rows) => { const s = sessions.get(id); if (ours(e) && s && !s.exited && cols > 0 && rows > 0) s.proc.resize(cols, rows); });

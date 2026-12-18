@@ -1,4 +1,4 @@
-// The page's only bridge to the app: terminal sessions, nothing else.
+// The page's only bridge to the app: terminal sessions, and full screen for them.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('desktop', {
   spawn: (project, tool, opts) => ipcRenderer.invoke('pty:spawn', project, tool, opts),
@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('desktop', {
   write: (id, data) => ipcRenderer.send('pty:write', id, data),
   resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
   kill: (id) => ipcRenderer.send('pty:kill', id),
+  full: (on) => ipcRenderer.send('win:full', on),
   onData: (fn) => ipcRenderer.on('pty:data', (_, id, d) => fn(id, d)),
   onExit: (fn) => ipcRenderer.on('pty:exit', (_, id) => fn(id)),
 });

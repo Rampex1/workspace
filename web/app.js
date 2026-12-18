@@ -40,6 +40,8 @@ const ICONS = {
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
   upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  expand: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
+  shrink: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>',
   play: '<path d="M6 4l14 8-14 8z"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
@@ -428,6 +430,13 @@ if (desk) document.documentElement.classList.add('desktop'); // window chrome on
 const TOOL_NAMES = { claude: ['Claude', 40], codex: ['Codex', 250], orchestrate: ['Orchestrator', 165], shell: ['Shell', 300] };
 const sessions = new Map(); // id → { id, project, tool, exited, pending, term, fit, el }
 const activeSession = {}; // project → id
+let fullSessions = false; // the sessions panel fills the screen: the ⤢ button, Ctrl-S z or ⌘⇧F
+function toggleFull(on = !fullSessions) {
+  fullSessions = on;
+  document.documentElement.classList.toggle('sess-full', on);
+  desk?.full?.(on); // macOS full screen too
+  refreshSessions();
+}
 const load = (url) => new Promise((ok, fail) => {
   const css = url.endsWith('.css'), el = document.createElement(css ? 'link' : 'script');
   Object.assign(el, css ? { rel: 'stylesheet', href: url } : { src: url }, { onload: ok, onerror: fail });
@@ -481,12 +490,14 @@ function sessionKey(e) {
     else if (e.key === 'c') newSession(project, 'claude');
     else if (/^[1-9]$/.test(e.key)) go(list[+e.key - 1]);
     else if (e.key === 'x' || e.key === '&') close();
+    else if (e.key === 'z') toggleFull();
     else return false;
     return true;
   }
   if (e.ctrlKey && !e.metaKey && e.key === 's') return (prefix = true);
   if (!e.metaKey || e.ctrlKey || e.altKey) return false;
-  if (e.key === 't') newSession(project, 'claude');
+  if (e.key.toLowerCase() === 'f' && e.shiftKey) { if (list.length) toggleFull(); }
+  else if (e.key === 't') newSession(project, 'claude');
   else if (e.key === 'w') close();
   else if (/^[1-9]$/.test(e.key)) go(list[+e.key - 1]);
   else return false;
@@ -562,10 +573,13 @@ async function mountSessions(project, focus) {
   let cur = sessions.get(activeSession[project]);
   if (!cur || cur.project !== project) cur = list[list.length - 1], activeSession[project] = cur.id;
   const n = {};
-  box.innerHTML = `<div class="ph"><h2>Sessions</h2><div class="stabs" role="tablist">${list.map((s) => {
+  box.classList.toggle('full', fullSessions);
+  if (!fullSessions) document.documentElement.classList.remove('sess-full');
+  box.innerHTML = `<div class="ph"><h2>${fullSessions ? `${glyph(cache.get('api/projects')?.projects.find((x) => x.name === project) || { name: project })}${esc(pretty(project))}` : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
     const [label, hh] = TOOL_NAMES[s.tool]; n[s.tool] = (n[s.tool] || 0) + 1;
     return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}"><i></i>${label}${n[s.tool] > 1 ? ' ' + n[s.tool] : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
-  }).join('')}</div></div><div class="term-slot"></div>`;
+  }).join('')}</div><button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
+  box.querySelector('.full-btn').addEventListener('click', () => toggleFull());
   box.querySelectorAll('[data-sid]').forEach((b) => b.addEventListener('click', () => { activeSession[project] = +b.dataset.sid; mountSessions(project, true); }));
   box.querySelectorAll('[data-kill]').forEach((b) => b.addEventListener('click', () => {
     const s = sessions.get(+b.dataset.kill); desk.kill(s.id); s.term?.dispose(); sessions.delete(s.id); mountSessions(project);
