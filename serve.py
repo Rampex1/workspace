@@ -30,6 +30,7 @@ from urllib.parse import unquote, urlparse
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PORT = int(os.environ.get("PORT", 4747))
+OWNER = "Rampex1"  # your GitHub account: its private repos are shown on the public site too (summary and docs, no code)
 PAGES = "https://rampex1.github.io"  # the published snapshot: its page talks to this server when the owner runs it
 ORIGINS = {f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}", PAGES}
 LANGS = {
@@ -326,12 +327,13 @@ def cached_listing(fresh=False):
 
 
 def export(out):
-    """Read-only snapshot for GitHub Pages: the page plus the data of every public GitHub repo. Private repos,
-    and any repo whose visibility gh can't confirm, are left out. Home-folder paths become ~."""
+    """Read-only snapshot for GitHub Pages: the page plus the data of every public GitHub repo and of OWNER's
+    private ones (their code stays private on GitHub). Other people's private repos, and any repo whose visibility
+    gh can't confirm, are left out. Home-folder paths become ~."""
     out = Path(out).resolve()
     data = listing()
     del data["root"]
-    data["projects"] = [p for p in data["projects"] if p.get("public")]
+    data["projects"] = [p for p in data["projects"] if p.get("public") or (p.get("public") is False and (p.get("repo") or "").split("/")[0] == OWNER)]
     with ThreadPoolExecutor(8) as pool:
         details = list(pool.map(lambda p: detail(ROOT / p["name"]), data["projects"]))
     shutil.rmtree(out, ignore_errors=True)

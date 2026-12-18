@@ -240,7 +240,7 @@ function renderMd(text, name, path, repo) {
   div.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=/gi, ' data-x=');
   const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
   const isRel = (u) => u && !/^([a-z]+:|#|\/)/i.test(u);
-  div.querySelectorAll('img').forEach((img) => { const s = img.getAttribute('src'); if (isRel(s)) img.src = owner ? `${base}raw/${encodeURIComponent(name)}/${dir}${s}` : `https://raw.githubusercontent.com/${repo}/HEAD/${dir}${s}`; });
+  div.querySelectorAll('img').forEach((img) => { const s = img.getAttribute('src'); if (isRel(s)) img.src = owner ? `${base}raw/${encodeURIComponent(name)}/${dir}${s}` : `https://raw.githubusercontent.com/${repo}/HEAD/${dir}${s}`; if (!owner) img.onerror = () => img.remove(); }); // a private repo's images aren't public
   div.querySelectorAll('a').forEach((a) => {
     const href = a.getAttribute('href');
     if (isRel(href) && repo) a.href = `https://github.com/${repo}/blob/HEAD/${dir}${href}`;
@@ -361,6 +361,8 @@ async function project(name, reuse) {
       </aside>
     </div></div>`;
 
+  if (!owner && p.public === false) app.querySelectorAll(`a[href^="https://github.com/${p.repo}"]`).forEach((a) => {
+    const t = document.createElement('span'); t.className = a.className; t.textContent = a.classList.contains('pill') && !a.classList.contains('acc') ? '🔒 private repo' : a.textContent; a.replaceWith(t); });
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { docTab[name] = b.dataset.tab; project(name, true); }));
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
   app.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy, b.dataset.label)));

@@ -10,7 +10,7 @@ Read-only and local-only: the server binds to 127.0.0.1 and refuses requests fro
 
 ## Public snapshot
 
-`python3 serve.py --publish` writes a read-only snapshot of the **public** GitHub repos and pushes it to the `gh-pages` branch, which GitHub Pages serves. It skips the push when nothing changed. Private repos, and any repo whose visibility `gh` can't confirm, are left out, and home-folder paths become `~`. The desktop app runs it on start and every 2 minutes, so the site follows this machine within a few minutes (Pages caches pages for up to 10 more). It's built in a temp folder, so `master` and your working tree are never touched. Visitors can browse the site but get no buttons. To use the buttons from the public page, open it once with `?owner` while `serve.py` runs on your machine (`?owner=0` turns that off), or just use `http://localhost:4747`.
+`python3 serve.py --publish` writes a read-only snapshot of the **public** GitHub repos plus your own private ones (summary, docs and history; their code stays private on GitHub) and pushes it to the `gh-pages` branch, which GitHub Pages serves. It skips the push when nothing changed. Other accounts' private repos, and any repo whose visibility `gh` can't confirm, are left out, and home-folder paths become `~`. The desktop app runs it on start and every 2 minutes, so the site follows this machine within a few minutes (Pages caches pages for up to 10 more). It's built in a temp folder, so `master` and your working tree are never touched. Visitors can browse the site but get no buttons. To use the buttons from the public page, open it once with `?owner` while `serve.py` runs on your machine (`?owner=0` turns that off), or just use `http://localhost:4747`.
 
 ## Desktop app
 
