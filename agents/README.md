@@ -3,6 +3,8 @@
 What every coding agent I use shares: skills (Claude Code, Codex and Antigravity all read them), subagents, and hooks, including phone notifications. Moved here from the workflow repo's `claude/` folder.
 
 - `skills/`: `/design`, `/feature`, `/onboarding`, plus notes on skills by others in `skills/external/`
+
+The three skills run in Claude Code (`/design`), Codex (`$design`) and the orchestrator (`/design` at its prompt), with the same steps everywhere. [`skills/HOSTS.md`](skills/HOSTS.md) maps their roles to each host: Claude's subagents or Codex's `explorer`/`worker`/`default` agents, the other vendor's CLI for second opinions, and `/feature`'s stop gate (a hook in Claude Code, run by hand in Codex). Started by the orchestrator, a skill uses Claude and Codex both at every step: split research, both design sketches, and a review by the vendor that didn't write the code. Each skill's `agents/openai.yaml` keeps Codex from starting it unasked.
 - `subagents/`: researcher, reviewer, test-writer (Claude Code)
 - `hooks/`: `notify-phone.sh` (phone notifications, switched by the bell on a session in the Workspace app) and `statusline.sh`
 

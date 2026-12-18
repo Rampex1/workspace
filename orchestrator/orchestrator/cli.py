@@ -689,13 +689,14 @@ def _triage(line: str, a, workdir: Path, board: Board, claims: Claims, from_phon
 
 SKILLS = ROOT.parent / "agents" / "skills"  # your own skills (/design, /feature, …), as in this repo
 NOT_HERE = {"notify": "The orchestrator messages your phone itself, in its project's Telegram topic. /notify is for "
-                       "a plain Claude Code session."}  # skills of yours that make no sense at the orchestrator
+                       "a plain Claude Code session; in the Workspace app it is the bell on a session."}  # skills of yours that make no sense at the orchestrator
 SKILL_CALL = re.compile(r"^/([a-z][a-z0-9-]*)(?:\s|$)")  # "/design a load balancer"; "/tmp/x.png" isn't one
 
 
 def _skill(line: str, workdir: Path, board: Board) -> str:
     """`/name what`, only ever when you type it: `/film [N]` builds a channel video (`orchestrate film`); any
-    other name runs your skill on `what` with Claude Code (the best Claude model, auto mode). Each gets its own
+    other name runs your skill on `what` with Claude Code (the best Claude model, auto mode), in cross-agent mode
+    (Claude and Codex both). Each gets its own
     Rex tab in this project. Returns what happened, in a line."""
     name = SKILL_CALL.match(line).group(1)
     if name == "film":
@@ -715,6 +716,7 @@ def _skill(line: str, workdir: Path, board: Board) -> str:
         return msg
     route = next((r for r in _router(refresh=False).route("planning", "critical") if r.cli == "claude"), None)
     model, effort = (route.model, route.effort) if route else ("opus", "")
+    line += " [orchestrator: cross-agent]"  # the skill then uses Claude and Codex both (agents/skills/HOSTS.md)
     return _tab(f"/{name}", interactive_command("claude", model, effort, line, workdir), workdir, board,
                 f'claude "{line}"', f" ({model})")
 

@@ -9,6 +9,8 @@ argument-hint: "[area to start with] | next | quiz | status"
 
 Request: $ARGUMENTS
 
+**Runs in Claude Code, Codex and the orchestrator.** First read `~/Documents/GitHub/workspace/agents/skills/HOSTS.md` (beside this skill's folder in the workspace repo): it maps the roles below (`researcher`, `reviewer`, a fresh agent, the other vendor) to the tools of where you're running.
+
 **The goal: from zero to full understanding of this repository.** "Full" means the user can explain its architecture and why it is built that way, trace any main flow through the code, predict what a change or a failure does, find where any common change goes, and run, test and debug it alone. Reading a doc doesn't get there; practice does. So you build a map of the repo, then teach it as a course of short lessons in which the user does the thinking: predicting before reading, tracing, explaining back in their own words, and changing small things. Retrieval spread over days makes it stick.
 
 **Decide, don't ask.** Choose the order, the depth and the exercises yourself. If the user named an area, it comes first; otherwise start where the code is most central and most changed.
@@ -23,7 +25,7 @@ If `research/onboarding/course.md` already exists, update it instead: re-check o
 
 ### 1. Map the whole repo
 
-Read `CLAUDE.md`, `context/`, the README and any existing `research/`. If `graphify-out/graph.json` exists, query it first (`graphify query`, `path`, `explain`) and pass what you learn into the briefs; for a large repo with no graph, suggest the user run `/graphify` once. Then launch `researcher` agents in parallel, in one message, one narrow question each:
+Read `CLAUDE.md` or `AGENTS.md`, `context/`, the README and any existing `research/`. If `graphify-out/graph.json` exists, query it first (`graphify query`, `path`, `explain`) and pass what you learn into the briefs; for a large repo with no graph, suggest the user run `/graphify` once. Then launch `researcher` agents in parallel, in one message, one narrow question each:
 
 - the subsystems: each part of the repo, what it's for, and how the parts depend on each other;
 - entry points and the main flows (a request, a job, a command), each traced end to end;

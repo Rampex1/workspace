@@ -15,6 +15,8 @@ hooks:
 
 Task: $ARGUMENTS
 
+**Runs in Claude Code, Codex and the orchestrator.** First read `~/Documents/GitHub/workspace/agents/skills/HOSTS.md` (beside this skill's folder in the workspace repo): it maps the roles below (`researcher`, `reviewer`, a fresh agent, the other vendor, the stop gate) to the tools of where you're running.
+
 **The bar: a pull request the team's reviewer approves without asking for a change.** Most review comments are predictable: the code doesn't look like the team's, CI fails, a case wasn't handled, it does more than asked, or the reviewer can't tell why or how it was tested. Every step below removes one of those causes. Corrections are cheap in a plan and expensive in code, so settle everything before the first edit.
 
 **Decide, don't ask.** You make every choice yourself: weigh the options, pick one, and log it with its reason so the user can overrule it afterwards. Stop only under the stop list below, or when a missing fact would change the whole task and no assumption is defensible.
@@ -32,7 +34,7 @@ Skip roles that add nothing; a docs-only change needs no `test-writer` or breake
 
 ## 1. Plan
 
-Read `CLAUDE.md`, everything in `context/` at the repo root (requirement docs and notes the user dropped there; it isn't committed), and the relevant parts of `research/` (earlier findings, decisions and the design doc). Then launch the `researcher` agents in parallel, in one message, each with one narrow question:
+Read `CLAUDE.md` or `AGENTS.md`, everything in `context/` at the repo root (requirement docs and notes the user dropped there; it isn't committed), and the relevant parts of `research/` (earlier findings, decisions and the design doc). Then launch the `researcher` agents in parallel, in one message, each with one narrow question:
 
 - where the change belongs, and the most similar existing code to reuse;
 - every caller or consumer of the code you'll change, so a fix lands where all of them route through;
@@ -72,7 +74,7 @@ Give the `test-writer` the agreed test cases, the test conventions from `team-co
 
 ## 3. Implement
 
-**Arm the stop gate first.** Write every "done means" command to `research/.gate` as a shell script: the tests, and each check CI requires (lint, format check, type check, build), e.g. `npm test --silent && npm run lint && npx tsc --noEmit`. If the full suite takes over about 10 minutes, gate on the touched tests and run the full suite once before the review. This skill's Stop hook runs the gate whenever you try to finish and blocks you while it fails, so "done" means CI would pass, not that you think it would. Never edit `research/.gate` to make it pass. If you must stop under the stop list, delete it and log a Ruling saying why.
+**Arm the stop gate first.** Write every "done means" command to `research/.gate` as a shell script: the tests, and each check CI requires (lint, format check, type check, build), e.g. `npm test --silent && npm run lint && npx tsc --noEmit`. If the full suite takes over about 10 minutes, gate on the touched tests and run the full suite once before the review. In Claude Code this skill's Stop hook runs the gate whenever you try to finish and blocks you while it fails (in Codex you run it yourself, as `HOSTS.md` says), so "done" means CI would pass, not that you think it would. Never edit `research/.gate` to make it pass. If you must stop under the stop list, delete it and log a Ruling saying why.
 
 - Make the smallest change that satisfies the plan, in the style of the code around it, until every "done means" command passes.
 - Never weaken, skip or edit the agreed tests to make them pass.
@@ -106,7 +108,7 @@ Write the diff of the whole change against the branch point to a file (e.g. `git
 - the `reviewer`, for correctness, the goal, tests and security;
 - a general-purpose agent briefed with `research/findings/team-conventions.md` as **the senior engineer on this team who will approve this pull request**: does it read like the team's code, and what would they comment on?
 - a general-purpose agent for **simplicity**: what could be deleted, reused from the codebase, or done with less code, without losing behaviour the plan asks for;
-- if another vendor's model is available (`command -v codex` succeeds), a second opinion from it, for example `codex exec -s read-only -C <repo> "Review this change: <plan path>, <diff path>. Report bugs and anything a reviewer would ask to change, by severity."`;
+- a second opinion from the other vendor's model (`HOSTS.md`), if it's there: "Review this change: <plan path>, <diff path>. Report bugs and anything a reviewer would ask to change, by severity.";
 - for a large or risky change, also the `code-review` skill.
 
 Check each finding yourself, fix the real ones, rerun every "done means" command, and commit. Never drop a finding silently: log each rejected one in Progress as a ruling. Then review again with fresh agents on the new diff. Stop when a round raises no blocker or should-fix finding; after two rounds that still do, report what's left instead of looping.
@@ -129,4 +131,4 @@ Before reporting, delete `research/.gate` and `research/.gate-blocks`, so the ga
 - **Verified:** every CI command and its result line, against the baseline; what real use showed; what the breaker found; and how many review rounds it took.
 - **Decisions and rulings:** every decision from the plan and every ruling from Progress, costly-to-reverse ones first, so the user can review and undo them.
 - **Departures from the plan,** open risks, and follow-ups not done (including a proposed split if the change is large).
-- **Lessons:** for each correction the user or a reviewer made that's likely to come up again, propose one line and where it belongs: `CLAUDE.local.md` (this repo, just for the user), `~/.claude/CLAUDE.md` (all repos), or the team's `CLAUDE.md` (only for a team convention). Add it only if the user agrees.
+- **Lessons:** for each correction the user or a reviewer made that's likely to come up again, propose one line and where it belongs: `CLAUDE.local.md` (this repo, just for the user), `~/.claude/CLAUDE.md` (all repos), or the team's `CLAUDE.md` (only for a team convention); in Codex, the matching `AGENTS.md` (`~/.codex/AGENTS.md` for all repos). Add it only if the user agrees.

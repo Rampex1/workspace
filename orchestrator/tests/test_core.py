@@ -887,7 +887,7 @@ def test_slash_runs_your_skill_or_the_film_only_when_typed(monkeypatch, tmp_path
     board = Board(R.quota, {})
     assert "running in its own tab" in cli._skill("/design a load balancer", tmp_path, board)
     title, argv = opened[-1][2], opened[-1][opened[-1].index("--") + 1:]
-    assert title == "/design" and argv[0] == "claude" and "fable" in argv and argv[-1] == "/design a load balancer"
+    assert title == "/design" and argv[0] == "claude" and "fable" in argv and argv[-1] == "/design a load balancer [orchestrator: cross-agent]"
     assert "No skill /deploy" in cli._skill("/deploy now", tmp_path, board) and len(opened) == 1
     (tmp_path / "skills" / "notify").mkdir()
     (tmp_path / "skills" / "notify" / "SKILL.md").write_text("---\nname: notify\n---\n")

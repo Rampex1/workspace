@@ -9,6 +9,8 @@ argument-hint: <project description, or paths to the requirement docs>
 
 Project: $ARGUMENTS
 
+**Runs in Claude Code, Codex and the orchestrator.** First read `~/Documents/GitHub/workspace/agents/skills/HOSTS.md` (beside this skill's folder in the workspace repo): it maps the roles below (`researcher`, `reviewer`, a fresh agent, the other vendor) to the tools of where you're running.
+
 You are the orchestrator. The deliverable is a design doc that the user and their mentor can approve with few changes, and a milestone list they can implement one `/feature` run at a time.
 
 **Decide; don't ask.** Weigh every key decision yourself, against the requirements and the research, the way a senior engineer would, and record each choice with its reasons so the user or mentor can overrule it afterwards. Fill gaps in the requirements with stated assumptions. Stop to ask only when a missing fact would change the whole design and no assumption is defensible (for example: which system this must build on, a hard legal or budget limit), and then ask just that.
@@ -38,7 +40,7 @@ Never edit code or anything outside `research/`, except throwaway prototypes in 
 Gather context before writing anything, even when a requirements doc was given:
 
 - everything in `context/` at the repo root (requirement docs, notes, emails, specs dropped there by the user; it isn't committed), plus any files passed as arguments;
-- `CLAUDE.md` and any existing design docs;
+- `CLAUDE.md` or `AGENTS.md`, and any existing design docs;
 - **how this team designs and reviews**, so the design reads as "how we do it here": one `researcher` reads the repo's past design docs and ADRs, and, if `gh` works here, the review comments on recent merged pull requests (`gh pr list --state merged --limit 30`, then `gh api repos/{owner}/{repo}/pulls/<n>/comments` and `gh pr view <n> --comments`). It returns the conventions (naming, layering, error handling, testing, how features are flagged and rolled out) and what reviewers push back on, quoted with links. Save it as `research/findings/team-conventions.md`. If there's nothing to read (a new repo, `gh` not logged in for this host, no merged pull requests), it says so in one line and you carry on;
 - the codebase itself: launch `researcher` agents in parallel to map the code the project touches (entry points, similar features, how config, auth, deploys and tests work).
 
@@ -61,7 +63,7 @@ Skip roles that add nothing. Launch the independent agents in parallel, in one m
 
 ## 3. Two independent designs
 
-Before deciding anything, get two complete design sketches made independently from the same brief (the requirements, assumptions, findings and team conventions, but no preferred approach): one from a fresh general-purpose subagent, and one from another vendor's model if the session has one (for example `codex exec -s read-only -C <repo> "<brief>" -o <file>` when `command -v codex` succeeds), else from a second subagent told to favour the simplest design that meets the requirements. Each sketch covers components, data model, interfaces, main flows and its key decisions with reasons, in under two pages. Different models catch different problems, so two sketches cover more ground than one. Save both as `research/findings/sketch-<a|b>.md`.
+Before deciding anything, get two complete design sketches made independently from the same brief (the requirements, assumptions, findings and team conventions, but no preferred approach): one from a fresh general-purpose subagent, and one from the other vendor's model (`HOSTS.md`), else from a second subagent told to favour the simplest design that meets the requirements. Each sketch covers components, data model, interfaces, main flows and its key decisions with reasons, in under two pages. Different models catch different problems, so two sketches cover more ground than one. Save both as `research/findings/sketch-<a|b>.md`.
 
 Compare them requirement by requirement: where they agree, that's likely right; where they differ, that's a key decision for step 4, with both approaches as options.
 
@@ -71,7 +73,7 @@ For each decision that shapes the design, lay out two or three options (includin
 
 - Choose the option that best serves the requirements, weighted by how much each matters; break ties toward what fits the existing code and is easier to reverse.
 - **Prove what's uncertain.** If an option depends on something that could fail in practice (an API or library behaving as assumed, performance at the required scale, compatibility with the existing code), build the smallest throwaway prototype that settles it, in a separate worktree (`git worktree add --detach <tmp> HEAD`, removed afterwards), and run it. Save what it showed, with the commands and output, as a finding. A run beats an argument.
-- For a decision that is costly to reverse (a data model, a public API, a new service or dependency), first give an independent agent the requirements, the findings and the options, without your preference, and ask it to make the strongest case for the option you're least inclined to pick. Use a model from another vendor if the session has one (for example Codex through its CLI); a fresh general-purpose agent otherwise. Change your choice if its case is better on the requirements.
+- For a decision that is costly to reverse (a data model, a public API, a new service or dependency), first give an independent agent the requirements, the findings and the options, without your preference, and ask it to make the strongest case for the option you're least inclined to pick. Use the other vendor's model (`HOSTS.md`); a fresh general-purpose agent otherwise. Change your choice if its case is better on the requirements.
 
 Don't stop for the user. Append each decision to `research/decisions.md`: the options, the choice, the reasons, "decided by /design", the date, the findings it rests on, whether it's costly to reverse, and what new fact would change it.
 
@@ -118,7 +120,7 @@ Cite every claim about the codebase (`path:line`) and every outside fact (URL). 
 
 ## 7. Make the PDF
 
-The design doc is handed over as a PDF; the Markdown stays its source, for edits, reviewers and `/feature`. After the last fix, and again whenever you change the Markdown later, run `uv run -q --with markdown python ~/.claude/skills/design/md2pdf.py research/design/<slug>.md`: it writes `<slug>.pdf` beside it, with the diagrams' PNGs embedded. Open the PDF and look at it (Read with `pages`): every table, code span and diagram must show, nothing cut off. If the script fails (no Chrome), say so in the report and hand over the Markdown.
+The design doc is handed over as a PDF; the Markdown stays its source, for edits, reviewers and `/feature`. After the last fix, and again whenever you change the Markdown later, run `uv run -q --with markdown python <this skill's folder>/md2pdf.py research/design/<slug>.md` (`~/.claude/skills/design/md2pdf.py` on this Mac): it writes `<slug>.pdf` beside it, with the diagrams' PNGs embedded. Open the PDF and look at it (Read with `pages`): every table, code span and diagram must show, nothing cut off. If the script fails (no Chrome), say so in the report and hand over the Markdown.
 
 ## 8. Report
 
