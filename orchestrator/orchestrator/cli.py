@@ -687,7 +687,7 @@ def _triage(line: str, a, workdir: Path, board: Board, claims: Claims, from_phon
         back(reply)
 
 
-SKILLS = ROOT.parent / "claude" / "skills"  # your own skills (/design, /feature, …), as in this repo
+SKILLS = ROOT.parent / "agents" / "skills"  # your own skills (/design, /feature, …), as in this repo
 NOT_HERE = {"notify": "The orchestrator messages your phone itself, in its project's Telegram topic. /notify is for "
                        "a plain Claude Code session."}  # skills of yours that make no sense at the orchestrator
 SKILL_CALL = re.compile(r"^/([a-z][a-z0-9-]*)(?:\s|$)")  # "/design a load balancer"; "/tmp/x.png" isn't one
