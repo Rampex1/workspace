@@ -30,7 +30,6 @@ from urllib.parse import unquote, urlparse
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PORT = int(os.environ.get("PORT", 4747))
-OWNER = "Rampex1"  # your GitHub account: its private repos are shown on the public site too (summary and docs, no code)
 PAGES = "https://rampex1.github.io"  # the published snapshot: its page talks to this server when the owner runs it
 ORIGINS = {f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}", PAGES}
 LANGS = {
@@ -327,13 +326,13 @@ def cached_listing(fresh=False):
 
 
 def export(out):
-    """Read-only snapshot for GitHub Pages: the page plus the data of every public GitHub repo and of OWNER's
-    private ones (their code stays private on GitHub). Other people's private repos, and any repo whose visibility
-    gh can't confirm, are left out. Home-folder paths become ~."""
+    """Read-only snapshot for GitHub Pages: the page plus the data of every GitHub repo here, public or private
+    (a private repo's code stays private on GitHub; the site shows its summary, docs and history). Folders with
+    no GitHub repo, or whose visibility gh can't confirm, are left out. Home-folder paths become ~."""
     out = Path(out).resolve()
     data = listing()
     del data["root"]
-    data["projects"] = [p for p in data["projects"] if p.get("public") or (p.get("public") is False and (p.get("repo") or "").split("/")[0] == OWNER)]
+    data["projects"] = [p for p in data["projects"] if p.get("public") is not None]  # gh confirmed the visibility
     with ThreadPoolExecutor(8) as pool:
         details = list(pool.map(lambda p: detail(ROOT / p["name"]), data["projects"]))
     shutil.rmtree(out, ignore_errors=True)
@@ -345,7 +344,9 @@ def export(out):
     index.write_text(read(index).replace('href="style.css"', f'href="style.css?v={v}"').replace('src="app.js"', f'src="app.js?v={v}"'))
     (out / "api" / "project").mkdir(parents=True)
     home = json.dumps(str(Path.home()))[1:-1]
-    dump = lambda f, obj: f.write_text(json.dumps(obj).replace(home, "~"))
+    email = re.compile(r"[\w.+-]+@(?!anthropic\.com|users\.noreply)[\w-]+(?:\.[\w-]+)+")  # no one's address on the public site
+    student_id = re.compile(r"\b26\d{7}\b")  # McGill student numbers in team READMEs
+    dump = lambda f, obj: f.write_text(student_id.sub("[id]", email.sub("[email]", json.dumps(obj).replace(home, "~"))))
     dump(out / "api" / "projects", data)
     for p, d in zip(data["projects"], details):
         dump(out / "api" / "project" / p["name"], d)
