@@ -21,7 +21,9 @@
   <button class="refresh" id="refresh" type="button" title="Refresh (r)">↻</button>
 </header>
 <main id="app" aria-live="polite"></main>
-<div id="boot" role="status" aria-label="Loading"><div class="panes"><i></i><i></i><i></i></div></div>
+<div id="boot" role="status" aria-label="Loading"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bootg" gradientUnits="userSpaceOnUse" x1="7" y1="10" x2="57" y2="54"><stop offset="0" stop-color="#19e3b6"/><stop offset=".4" stop-color="#5b8cff"/><stop offset=".7" stop-color="#b07bff"/><stop offset="1" stop-color="#ff5fc8"/></linearGradient></defs>
+  <rect class="frame" x="7" y="10" width="50" height="44" rx="10" pathLength="100"/><rect class="run" x="7" y="10" width="50" height="44" rx="10" pathLength="100"/>
+  <path class="chev" d="M19 26 L27 32 L19 38"/><path class="cursor" d="M32 40 H44"/></svg></div>
 <script>
 // The loading screen stays until the first page is in (app.js calls bootDone), and at least a moment so it doesn't flash.
 (() => {
