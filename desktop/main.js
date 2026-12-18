@@ -56,7 +56,7 @@ function publish() {
 app.whenReady().then(async () => {
   await startServer();
   publish();
-  setInterval(publish, 10 * 60_000); // ponytail: a 10-min poll; publish on specific events (new project, commit) if that's too slow
+  setInterval(publish, 2 * 60_000); // ponytail: a 2-min poll (pushes only when something changed); publish on events if that's still too slow
   win = new BrowserWindow({
     width: 1440, height: 920, title: 'Workspace',
     // Rex/Ghostty feel: inset traffic lights over the page's own header, translucent blurred window.

@@ -112,7 +112,7 @@ let lastFetch = 0;
 async function api(path) {
   await ready;
   live.classList.add('busy');
-  try { const r = await fetch(base + path); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  try { const r = await fetch(base + path + (owner ? '' : '?t=' + Date.now())); if (!r.ok) throw new Error(r.status); return await r.json(); }
   finally { live.classList.remove('busy'); lastFetch = Date.now(); }
 }
 

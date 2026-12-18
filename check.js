@@ -8,7 +8,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 globalThis.addEventListener = () => {}; globalThis.scrollTo = () => {}; globalThis.scrollY = 0;
 globalThis.window = globalThis;
 const dir = process.argv[2];
-globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(dir + '/' + u, 'utf8')) });
+globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(dir + '/' + u.split('?')[0], 'utf8')) });
 eval(fs.readFileSync(dir + '/app.js', 'utf8') + ';globalThis.home=home;globalThis.project=project;');
 (async () => {
   await home(); if (/Couldn't/.test(els.app.html)) throw new Error('home failed');
