@@ -128,7 +128,7 @@ function spark(days, h) {
   const max = Math.max(1, ...vals);
   return `<svg viewBox="0 0 300 34" preserveAspectRatio="none" aria-hidden="true">${vals.map((v, i) => {
     const bh = v ? Math.max(4, (v / max) * 32) : 2;
-    return `<rect x="${i * 10 + 1}" y="${34 - bh}" width="8" height="${bh}" rx="1.5" style="fill:${v ? acc(h, 0.35 + 0.65 * (v / max)) : 'var(--line2)'}"/>`;
+    return `<rect x="${i * 10 + 1}" y="${34 - bh}" width="8" height="${bh}" rx="1.5" style="fill:${v ? acc(h, 0.35 + 0.65 * (v / max)) : 'var(--line2)'};--k:${i}"/>`;
   }).join('')}</svg>`;
 }
 
