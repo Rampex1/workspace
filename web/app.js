@@ -352,9 +352,7 @@ if (desk) {
 // Catppuccin Mocha is your Rex theme. Order: fg, cursor, cursorAccent, selection, then the 16 ANSI colours.
 const THEMES = {
   catppuccin: ['Catppuccin Mocha', '#cdd6f4', '#f5e0dc', '#1e1e2e', '#585b70', '#45475a #f38ba8 #a6e3a1 #f9e2af #89b4fa #f5c2e7 #94e2d5 #bac2de #585b70 #f38ba8 #a6e3a1 #f9e2af #89b4fa #f5c2e7 #94e2d5 #a6adc8'],
-  dracula: ['Dracula', '#f8f8f2', '#f8f8f2', '#282a36', '#44475a', '#21222c #ff5555 #50fa7b #f1fa8c #bd93f9 #ff79c6 #8be9fd #f8f8f2 #6272a4 #ff6e6e #69ff94 #ffffa5 #d6acff #ff92df #a4ffff #ffffff'],
   'tokyo-night': ['Tokyo Night Neon', '#e6e8f5', '#00e5ff', '#040406', '#2c2c44', '#1a1a24 #ff4d6d #39ff88 #ffd23f #5c9dff #c77dff #00e5ff #c8cbe0 #4a4a5e #ff7a8f #7dffb0 #ffe27a #8ab8ff #dba8ff #6ff0ff #ffffff'],
-  'rose-pine': ['Rosé Pine', '#e0def4', '#524f67', '#e0def4', '#403d52', '#26233a #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4 #6e6a86 #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4'],
   cyberpunk: ['Cyberpunk', '#eaf2ff', '#fcee0a', '#090912', '#3a3a6e', '#1b1b33 #ff2a6d #00ff9f #fcee0a #05d9e8 #d300c5 #00f0ff #c1cbe6 #3a3a6e #ff5c8a #5cffbe #fff35c #5ce8f2 #ff4df0 #7df9ff #ffffff'],
 };
 const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white', 'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite'];

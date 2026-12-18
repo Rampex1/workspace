@@ -265,14 +265,6 @@ html.desktop .term-slot { background: rgb(30 30 46 / .55); padding: 12px 0 4px 1
 
 /* themes (desktop app; switch in ⌘K): each sets the UI tokens; the terminal palette follows in app.js */
 html.desktop { --acc-l: 0.8; --acc-c: 0.12; --heat-h: 150; }
-html.desktop[data-theme="dracula"] {
-  --bg: rgb(40 42 54 / .93); --panel: rgb(33 34 44 / .8); --panel2: #343746; --line: #343746; --line2: #4d5066;
-  --ink: #f8f8f2; --ink2: #dcdcf0; --muted: #a3aad6; --ok: #50fa7b; --warn: #f1fa8c; --bad: #ff5555; --info: #8be9fd;
-  --acc-l: 0.78; --acc-c: 0.15; --heat-h: 300; }
-html.desktop[data-theme="rose-pine"] {
-  --bg: rgb(25 23 36 / .93); --panel: rgb(31 29 46 / .8); --panel2: #26233a; --line: #26233a; --line2: #403d52;
-  --ink: #e0def4; --ink2: #c9c6e4; --muted: #908caa; --ok: #9ccfd8; --warn: #f6c177; --bad: #eb6f92; --info: #c4a7e7;
-  --acc-l: 0.8; --acc-c: 0.09; --heat-h: 15; }
 html.desktop[data-theme="cyberpunk"] {
   --bg: rgb(9 9 18 / .95); --panel: rgb(16 16 30 / .85); --panel2: #1b1b33; --line: #23234a; --line2: #3a3a6e;
   --ink: #eaf2ff; --ink2: #c1cbe6; --muted: #9196c4; --ok: #00ff9f; --warn: #fcee0a; --bad: #ff2a6d; --info: #05d9e8;
