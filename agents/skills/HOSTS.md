@@ -14,17 +14,15 @@
 
 ## Roles
 
-A skill names roles. Map each one to your host:
+A skill names roles. The three named ones are the same agents in both hosts: `researcher`, `reviewer` and `test-writer` are defined once in the workspace repo's `agents/subagents/`, and installed for Claude Code (`~/.claude/agents/`) and Codex (`~/.codex/agents/`, by `agents/subagents/to-codex.py`).
 
 | Role in the skill | Claude Code | Codex |
 | --- | --- | --- |
-| `researcher` | the `researcher` subagent | an `explorer` agent |
-| `test-writer` | the `test-writer` subagent | a `worker` agent |
-| `reviewer` | the `reviewer` subagent | a `default` agent |
+| `researcher`, `reviewer`, `test-writer` | that subagent | that agent |
 | general-purpose agent with a role brief, "a fresh agent" | a general-purpose subagent | a `default` agent |
 | launch them "in parallel, in one message" | several Agent calls in one message | spawn them together and wait for all |
 
-The named roles' briefs are `~/.claude/agents/<role>.md` (the workspace repo's `agents/subagents/`). Where the host has no agent of that name, start the agent's task with that file's text. A spawned agent knows only its task either way: goal, files, what to return.
+If a named one is missing (another machine), use a general-purpose agent and start its task with the brief from `agents/subagents/<role>.md`. A spawned agent knows only its task either way: goal, files, what to return.
 
 ## The other vendor
 
