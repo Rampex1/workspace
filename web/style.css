@@ -408,8 +408,8 @@ html.app[data-theme="tokyo-night"] .new-form input { box-shadow: 0 0 12px -4px v
 .tiles .stat .ic { display: block; grid-row: span 2; align-self: center; width: 22px; height: 22px; color: var(--acc); }
 .tiles .stat.warn .ic { color: var(--warn); }
 .tiles .stat b { font-size: 26px; }
-.tiles .s30 { grid-template-columns: 1fr; }
-.tiles .s30 .spark svg { height: 18px; margin-top: 6px; }
+.tiles .s30 .spark { grid-row: span 2; align-self: center; width: 46px; }
+.tiles .s30 .spark svg { height: 26px; }
 html.app[data-theme="tokyo-night"] .tiles .stat .ic { filter: drop-shadow(0 0 5px color-mix(in oklab, currentColor 60%, transparent)); }
 html.app[data-theme="tokyo-night"] .tiles .stat.warn b { color: var(--ink); } /* the icon carries the warning, as in the home strip */
 @media (max-width: 980px) { .tiles .stat:nth-child(4) { border-left: 0; } .tiles .stat:nth-child(n+4) { margin-top: 12px; } }
@@ -455,3 +455,30 @@ html.app[data-theme] .sessions.full, html.app[data-theme] .sessions.full:focus-w
 .sessions.full .term { position: relative; z-index: 1; }
 @keyframes led-drift { to { background-position: 300% 0; } }
 @media (prefers-reduced-motion: reduce) { .sessions.full .term-slot::before, .sessions.full .term-slot::after { animation: none; } }
+
+/* session state: a working agent's dot breathes, one waiting for you turns amber and pulses */
+.stab[data-state="working"] i { animation: breathe 1.6s ease-in-out infinite; }
+.stab[data-state="waiting"] { border-color: color-mix(in oklab, var(--warn) 70%, transparent); }
+.stab[data-state="waiting"] i { background: var(--warn); box-shadow: 0 0 8px var(--warn); animation: breathe .9s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .35; } }
+.stab-add { width: 28px; height: 28px; border-radius: 9px; border: 1px dashed var(--line2); background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
+.stab-add:hover { color: var(--ink); border-color: var(--acc); border-style: solid; }
+.proj-switch { display: inline-flex; align-items: center; gap: 10px; position: relative; }
+.proj-switch select { field-sizing: content; appearance: none; border: 0; background: none; color: var(--ink); font: 700 18px var(--display); padding: 2px 22px 2px 0; cursor: pointer; }
+.proj-switch::after { content: "▾"; position: absolute; right: 4px; color: var(--muted); font-size: 12px; pointer-events: none; }
+.proj-switch select:focus-visible { outline: 2px solid var(--acc); outline-offset: 4px; border-radius: 6px; }
+.sess-empty { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--muted); }
+.sess-empty p { margin: 0; }
+/* home: every running session, the ones waiting for you first */
+.running { display: flex; flex-wrap: wrap; gap: 10px; margin: -6px 0 22px; }
+.run-chip { display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px 7px 8px; border-radius: 12px; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); cursor: pointer; text-align: left; }
+.run-chip .glyph { width: 30px; height: 30px; border-radius: 8px; font-size: 15px; }
+.run-chip b { display: block; font-size: 13.5px; font-weight: 600; }
+.run-chip em { display: inline-flex; align-items: center; gap: 6px; font: 500 11.5px var(--mono); font-style: normal; color: var(--muted); }
+.run-chip em i { width: 7px; height: 7px; border-radius: 50%; background: oklch(0.78 0.14 var(--th)); }
+.run-chip[data-state="working"] em i { animation: breathe 1.6s ease-in-out infinite; }
+.run-chip[data-state="waiting"] { border-color: color-mix(in oklab, var(--warn) 70%, transparent); box-shadow: 0 0 14px -6px var(--warn); }
+.run-chip[data-state="waiting"] em { color: var(--warn); }
+.run-chip[data-state="waiting"] em i { background: var(--warn); animation: breathe .9s ease-in-out infinite; }
+.run-chip:hover { border-color: var(--acc); }
+@media (prefers-reduced-motion: reduce) { .stab i, .run-chip em i { animation: none !important; } }

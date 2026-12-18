@@ -9,4 +9,7 @@ contextBridge.exposeInMainWorld('desktop', {
   full: (on) => ipcRenderer.send('win:full', on),
   onData: (fn) => ipcRenderer.on('pty:data', (_, id, d) => fn(id, d)),
   onExit: (fn) => ipcRenderer.on('pty:exit', (_, id) => fn(id)),
+  onState: (fn) => ipcRenderer.on('pty:state', (_, id, state) => fn(id, state)),
+  onGoto: (fn) => ipcRenderer.on('pty:goto', (_, id) => fn(id)),
+  seen: (id) => ipcRenderer.send('pty:seen', id),
 });

@@ -169,7 +169,9 @@ const inTab = (p, t) => p.group === t;
 function badges(p) {
   const b = [];
   const running = [...sessions.values()].filter((s) => s.project === p.name && !s.exited).length;
-  if (running) b.push(`<span class="pill ok">▶ ${running} session${running > 1 ? 's' : ''}</span>`);
+  const waitingFor = [...sessions.values()].filter((s) => s.project === p.name && !s.exited && s.state === 'waiting').length;
+  if (waitingFor) b.push(`<span class="pill warn" title="An agent here stopped and is waiting for you">● waiting for you</span>`);
+  else if (running) b.push(`<span class="pill ok">▶ ${running} session${running > 1 ? 's' : ''}</span>`);
   if (!p.git) b.push('<span class="pill">no git</span>');
   if (p.dirty) b.push(`<span class="pill warn" title="Uncommitted files">● ${p.dirty} uncommitted</span>`);
   if (p.ahead) b.push(`<span class="pill info" title="Commits not pushed">↑ ${p.ahead}</span>`);
@@ -226,6 +228,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
         <div class="stat">${icon('pr')}<b>${prs}</b><span>open PRs</span></div>
       </div>
     </section>
+    ${desk ? runningHtml(ps) : ''}
     <section class="panel cal"><div class="ph"><h2>Activity</h2><span class="count">all projects · all branches</span><span class="right">${year.toLocaleString()} commits in the last year</span></div>
       ${calendar(all, 'var(--heat-h)', (k, n) => n ? `${k}: ${n} commits\n${by[k].sort((a, b) => b[1] - a[1]).map(([p, c]) => `  ${pretty(p)}  ${c}`).join('\n')}` : `${k}: no commits`)}</section>
     <div class="home-grid">
@@ -253,8 +256,13 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
     </div></div>`;
   // A tab click swaps only the projects column; the header, activity and feed stay as they are.
   const column = app.querySelector?.('.home-grid > section');
-  if (partial && column) { const t = document.createElement('template'); t.innerHTML = markup; column.replaceWith(t.content.querySelector('.home-grid > section')); }
-  else app.innerHTML = markup;
+  if (partial && column) {
+    const t = document.createElement('template'); t.innerHTML = markup;
+    column.replaceWith(t.content.querySelector('.home-grid > section'));
+    const strip = app.querySelector('.running'), next = t.content.querySelector('.running');
+    if (strip && next) strip.replaceWith(next); else if (strip) strip.remove(); else if (next) app.querySelector('.hello').after(next);
+  } else app.innerHTML = markup;
+  app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { const s = sessions.get(+b.dataset.go); if (s) { activeSession[s.project] = s.id; location.hash = '#/p/' + encodeURIComponent(s.project); } }));
   app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; home(false, true); }));
   app.querySelectorAll('.attn').forEach((b) => b.addEventListener('click', () => { onlyAttention = !onlyAttention; home(false, true); }));
   app.querySelectorAll('.new-btn').forEach((b) => b.addEventListener('click', () => newProject(b)));
@@ -363,7 +371,7 @@ async function project(name, reuse) {
 
     ${p.git ? `<div class="tiles">
       <div class="stat">${icon('branch')}<b>${p.commits.toLocaleString()}</b><span>commits</span></div>
-      <div class="stat s30"><b>${sumDays(p.days, 30)}</b><span>last 30 days</span><div class="spark" title="Commits per day, last 30 days">${spark(p.days, h)}</div></div>
+      <div class="stat s30"><div class="spark" title="Commits per day, last 30 days">${spark(p.days, h)}</div><b>${sumDays(p.days, 30)}</b><span>last 30 days</span></div>
       <div class="stat">${icon('sprout')}<b>${p.first ? age(p.first) : '—'}</b><span>age</span></div>
       <div class="stat">${icon('file')}<b>${(p.files || 0).toLocaleString()}</b><span>tracked files</span></div>
       <div class="stat ${p.dirty ? 'warn' : ''}">${icon('layers')}<b>${p.dirty}</b><span>uncommitted</span></div>
@@ -449,7 +457,29 @@ if (desk) {
   desk.onData((id, d) => { const s = sessions.get(id); if (s) s.term ? s.term.write(d) : (s.pending += d); });
   desk.onExit((id) => { const s = sessions.get(id); if (!s) return; s.exited = true; s.term?.write('\r\n\x1b[2m[session ended]\x1b[0m\r\n'); refreshSessions(); });
   // ponytail: output between list() and its reply is dropped after a reload; tag chunks with offsets if it shows.
-  desk.list().then((list) => list.forEach((s) => sessions.set(s.id, { ...s, pending: s.buf })));
+  desk.list().then((list) => { list.forEach((s) => sessions.set(s.id, { ...s, pending: s.buf })); paintSessions(); });
+  desk.onState((id, state) => { const s = sessions.get(id); if (s) { s.state = state; paintSessions(); } });
+  desk.onGoto((id) => { const s = sessions.get(id); if (!s) return; activeSession[s.project] = id; location.hash === '#/p/' + encodeURIComponent(s.project) ? mountSessions(s.project, true) : (location.hash = '#/p/' + encodeURIComponent(s.project)); });
+  addEventListener('focus', () => desk.seen(onScreen()));
+}
+// The session you're looking at (for notifications: no ping for what's on screen).
+const onScreen = () => { const p = here(); return p && document.getElementById('sessions') && !document.getElementById('sessions').hidden ? activeSession[p] ?? null : null; };
+const STATE = { working: 'working…', waiting: 'waiting for you', starting: 'starting' };
+// State changes repaint only the bits that show it: the session tabs, the home strip, the cards' pills.
+function paintSessions() {
+  document.querySelectorAll('.stab[data-id]').forEach((t) => { const s = sessions.get(+t.dataset.id); t.dataset.state = s?.exited ? '' : s?.state || ''; });
+  if (!here() && document.querySelector('.home-grid')) home(false, true); // home: the strip and the cards' pills
+}
+const liveSessions = () => [...sessions.values()].filter((s) => !s.exited);
+function runningHtml(ps) {
+  const live = liveSessions();
+  if (!live.length) return '';
+  const order = { waiting: 0, working: 1, starting: 2 };
+  live.sort((a, b) => (order[a.state] ?? 3) - (order[b.state] ?? 3));
+  return `<section class="running" aria-label="Running sessions">${live.map((s) => {
+    const p = ps.find((x) => x.name === s.project) || { name: s.project }, [label, hh] = TOOL_NAMES[s.tool];
+    return `<button type="button" class="run-chip" data-go="${s.id}" data-state="${s.state || ''}" style="--th:${hh}">${glyph(p)}<span><b>${esc(pretty(s.project))}</b><em><i></i>${label}${s.state ? ' · ' + STATE[s.state] : ''}</em></span></button>`;
+  }).join('')}</section>`;
 }
 // Themes (drafts): UI tokens live in style.css under html.desktop[data-theme]; here, each one's terminal palette.
 // Catppuccin Mocha is your Rex theme. Order: fg, cursor, cursorAccent, selection, then the 16 ANSI colours.
@@ -568,18 +598,32 @@ async function mountSessions(project, focus) {
   const box = document.getElementById('sessions');
   if (!box) return;
   const list = [...sessions.values()].filter((s) => s.project === project);
-  box.hidden = !list.length;
-  if (!list.length) return;
+  box.hidden = !list.length && !fullSessions;
+  if (box.hidden) return desk.seen(null);
   let cur = sessions.get(activeSession[project]);
-  if (!cur || cur.project !== project) cur = list[list.length - 1], activeSession[project] = cur.id;
+  if (list.length && (!cur || cur.project !== project)) cur = list[list.length - 1], activeSession[project] = cur.id;
+  if (!list.length) cur = null;
+  if (document.hasFocus()) desk.seen(cur?.id ?? null);
   const n = {};
   box.classList.toggle('full', fullSessions);
   if (!fullSessions) document.documentElement.classList.remove('sess-full');
-  box.innerHTML = `<div class="ph"><h2>${fullSessions ? `${glyph(cache.get('api/projects')?.projects.find((x) => x.name === project) || { name: project })}${esc(pretty(project))}` : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
+  const all = cache.get('api/projects')?.projects || [], with_ = (n) => liveSessions().filter((s) => s.project === n).length;
+  // Full screen: the project's name is a switcher, as in Rex; projects with sessions first.
+  const switcher = `<label class="proj-switch">${glyph(all.find((x) => x.name === project) || { name: project })}<select aria-label="Switch project">${
+    [...all].sort((a, b) => (with_(b.name) > 0) - (with_(a.name) > 0)).map((x) => `<option value="${esc(x.name)}"${x.name === project ? ' selected' : ''}>${esc(pretty(x.name))}${with_(x.name) && x.name !== project ? ` · ${with_(x.name)} running` : ''}</option>`).join('')}</select></label>`;
+  box.innerHTML = `<div class="ph"><h2>${fullSessions ? switcher : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
     const [label, hh] = TOOL_NAMES[s.tool]; n[s.tool] = (n[s.tool] || 0) + 1;
-    return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}"><i></i>${label}${n[s.tool] > 1 ? ' ' + n[s.tool] : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
-  }).join('')}</div><button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
+    return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}"><i></i>${label}${n[s.tool] > 1 ? ' ' + n[s.tool] : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
+  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div><button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
   box.querySelector('.full-btn').addEventListener('click', () => toggleFull());
+  box.querySelector('.stab-add').addEventListener('click', () => newSession(project, 'shell'));
+  box.querySelector('.proj-switch select')?.addEventListener('change', (e) => { mountSessions(e.target.value, true); location.hash = '#/p/' + encodeURIComponent(e.target.value); }); // its sessions now, the page when it loads
+  if (!cur) {
+    box.querySelector('.term-slot').innerHTML = `<div class="sess-empty"><p>No sessions in ${esc(pretty(project))} yet.</p><div class="launch">${Object.entries(TOOL_NAMES).map(([t, [l, hh]]) =>
+      `<button type="button" data-start="${t}" style="--th:${hh}"><i></i>${l}</button>`).join('')}</div></div>`;
+    box.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', () => newSession(project, b.dataset.start)));
+    return;
+  }
   box.querySelectorAll('[data-sid]').forEach((b) => b.addEventListener('click', () => { activeSession[project] = +b.dataset.sid; mountSessions(project, true); }));
   box.querySelectorAll('[data-kill]').forEach((b) => b.addEventListener('click', () => {
     const s = sessions.get(+b.dataset.kill); desk.kill(s.id); s.term?.dispose(); sessions.delete(s.id); mountSessions(project);

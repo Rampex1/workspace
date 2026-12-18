@@ -1,21 +1,88 @@
-// Workspace desktop: the dashboard (serve.py) in a window, with terminal sessions run in-app through node-pty.
-// Sessions live in this process, so they survive page refreshes; they end when the app quits.
-const { app, BrowserWindow, Menu, ipcMain, shell, session } = require('electron');
+// Workspace desktop: the dashboard (serve.py) in a window, with terminal sessions.
+// The sessions live in ptyd.js, a small background process, so they survive page reloads and app restarts.
+const { app, BrowserWindow, Menu, Notification, ipcMain, shell, session } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
+const net = require('net');
 const path = require('path');
-const pty = require('node-pty');
 
 const HERE = path.resolve(__dirname, '..'); // workspace/
 const ROOT = path.dirname(HERE); // every project folder
 const URL = 'http://localhost:4747/';
 const SHELL = process.env.SHELL || '/bin/zsh';
 const TOOLS = { claude: 'claude', codex: 'codex', orchestrate: 'orchestrate', shell: '' }; // tool → command typed into a login shell
-const MAX_BUF = 200_000; // scrollback kept per session, replayed after a page reload
 
 let win, server, publishing;
-const sessions = new Map(); // id → { id, project, tool, proc, buf, exited }
-let nextId = 1;
+const meta = new Map(); // session id → { project, tool, state, unseen }: what notifications and the Dock badge need
+
+// ---------- the session keeper (ptyd.js) ----------
+let sock, rid = 0, rest = '';
+const pending = new Map();
+const SOCK = () => path.join(app.getPath('userData'), 'ptyd.sock');
+function connect() {
+  return new Promise((resolve, reject) => {
+    const c = net.createConnection(SOCK(), () => { sock = c; resolve(c); });
+    c.setEncoding('utf8');
+    c.on('error', reject);
+    c.on('data', (chunk) => {
+      const lines = (rest + chunk).split('\n');
+      rest = lines.pop();
+      for (const line of lines) { try { onMessage(JSON.parse(line)); } catch {} }
+    });
+    c.on('close', () => { // the keeper died: its sessions are gone
+      if (sock !== c) return;
+      sock = null;
+      for (const id of meta.keys()) send('pty:exit', id);
+      meta.clear(); badge();
+    });
+  });
+}
+async function keeper() {
+  if (sock) return sock;
+  try { return await connect(); } catch {}
+  // Not running: start it, detached, with Electron's own node, so it outlives this app.
+  spawn(process.execPath, [path.join(__dirname, 'ptyd.js'), SOCK()], { detached: true, stdio: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).unref();
+  for (let i = 0; i < 50; i++) { await new Promise((r) => setTimeout(r, 100)); try { return await connect(); } catch {} }
+  throw new Error('the session keeper did not start');
+}
+const call = async (op, args = {}) => {
+  const c = await keeper(), id = ++rid;
+  return new Promise((resolve, reject) => {
+    pending.set(id, (m) => (m.error ? reject(new Error(m.error)) : resolve(m.result)));
+    c.write(JSON.stringify({ rid: id, op, ...args }) + '\n');
+  });
+};
+const tell = (op, args) => sock?.write(JSON.stringify({ op, ...args }) + '\n');
+
+function onMessage(m) {
+  if (m.rid) { pending.get(m.rid)?.(m); pending.delete(m.rid); return; }
+  if (m.ev === 'data') send('pty:data', m.id, m.d);
+  else if (m.ev === 'exit') { meta.delete(m.id); badge(); send('pty:exit', m.id); }
+  else if (m.ev === 'state') {
+    const s = meta.get(m.id);
+    if (s) {
+      if (m.state === 'waiting' && s.state === 'working') waiting(m.id, s);
+      s.state = m.state;
+      if (m.state === 'working') s.unseen = false;
+      badge();
+    }
+    send('pty:state', m.id, m.state);
+  }
+}
+
+// An agent stopped and is waiting for you: a notification when you're not looking, and a count on the Dock icon.
+const NAMES = { claude: 'Claude', codex: 'Codex', orchestrate: 'Orchestrator' };
+const pretty = (n) => n.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-_\s]+/).map((w) => w[0]?.toUpperCase() + w.slice(1)).join(' ');
+function waiting(id, s) {
+  if (win?.isFocused() && viewing === id) return; // you're looking at it
+  s.unseen = true;
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: pretty(s.project), body: `${NAMES[s.tool] || 'The agent'} is waiting for you`, silent: false });
+  n.on('click', () => { win?.show(); win?.focus(); send('pty:goto', id); });
+  n.show();
+}
+const badge = () => { const n = [...meta.values()].filter((s) => s.unseen).length; app.dock?.setBadge(n ? String(n) : ''); };
+let viewing = null; // the session on screen, as the page reports it
 
 const up = () => fetch(URL + 'app.js', { method: 'HEAD' }).then((r) => r.ok, () => false);
 async function startServer() {
@@ -38,20 +105,28 @@ ipcMain.handle('pty:spawn', (e, project, tool, opts = {}) => {
   if (!ours(e) || !(tool in TOOLS) || path.dirname(home) !== ROOT || project.startsWith('.') || !(cwd === home || cwd.startsWith(home + path.sep))
     || (opts.resume && !(tool in RESUME && /^[A-Za-z0-9-]{8,64}$/.test(opts.resume))) || !fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory())
     throw new Error('bad session request');
-  const proc = pty.spawn(SHELL, ['-l'], { name: 'xterm-256color', cwd, cols: 100, rows: 30, env: { ...cleanEnv, TERM: 'xterm-256color', COLORTERM: 'truecolor' } });
-  const s = { id: nextId++, project, tool, proc, buf: '', exited: false };
-  proc.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); send('pty:data', s.id, d); });
-  proc.onExit(() => { s.exited = true; send('pty:exit', s.id); });
   const cmd = opts.resume ? RESUME[tool](opts.resume) : TOOLS[tool];
-  if (cmd) proc.write(cmd + '\r'); // typed into the shell, so the session outlives the tool
-  sessions.set(s.id, s);
-  return { id: s.id, project, tool, exited: false };
+  return call('spawn', { project, tool, cwd, cmd, env: { ...cleanEnv, TERM: 'xterm-256color', COLORTERM: 'truecolor' } }).then((s) => {
+    meta.set(s.id, { project, tool, state: s.state, unseen: false });
+    return s;
+  });
 });
 ipcMain.on('win:full', (e, on) => { if (ours(e)) win?.setFullScreen(!!on); });
-ipcMain.handle('pty:list', (e) => (ours(e) ? [...sessions.values()].map(({ proc, ...s }) => s) : []));
-ipcMain.on('pty:write', (e, id, data) => { if (ours(e)) sessions.get(id)?.proc.write(data); });
-ipcMain.on('pty:resize', (e, id, cols, rows) => { const s = sessions.get(id); if (ours(e) && s && !s.exited && cols > 0 && rows > 0) s.proc.resize(cols, rows); });
-ipcMain.on('pty:kill', (e, id) => { const s = sessions.get(id); if (!ours(e) || !s) return; if (!s.exited) s.proc.kill(); sessions.delete(id); });
+ipcMain.handle('pty:list', async (e) => {
+  if (!ours(e)) return [];
+  const list = await call('list');
+  for (const s of list) if (!meta.has(s.id) && !s.exited) meta.set(s.id, { project: s.project, tool: s.tool, state: s.state, unseen: false });
+  return list.map((s) => ({ ...s, unseen: meta.get(s.id)?.unseen || false }));
+});
+ipcMain.on('pty:write', (e, id, data) => { if (ours(e)) tell('write', { id, data }); });
+ipcMain.on('pty:resize', (e, id, cols, rows) => { if (ours(e)) tell('resize', { id, cols, rows }); });
+ipcMain.on('pty:kill', (e, id) => { if (!ours(e)) return; tell('kill', { id }); meta.delete(id); badge(); });
+ipcMain.on('pty:seen', (e, id) => { // the page shows this session now
+  if (!ours(e)) return;
+  viewing = id;
+  const s = meta.get(id);
+  if (s?.unseen) { s.unseen = false; badge(); }
+});
 
 // Keeps the public site in step with this machine: serve.py --publish pushes the snapshot only when it changed.
 function publish() {
@@ -81,4 +156,4 @@ app.whenReady().then(async () => {
   session.defaultSession.clearCache().finally(() => win.loadURL(URL)); // never start on a stale copy of the page
 });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => { for (const s of sessions.values()) if (!s.exited) s.proc.kill(); server?.kill(); });
+app.on('will-quit', () => { server?.kill(); }); // sessions stay with ptyd.js, and come back when the app reopens

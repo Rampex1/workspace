@@ -1,0 +1,69 @@
+// Workspace session keeper: holds the terminal sessions so they outlive the app. The app starts it once
+// (Electron in node mode, detached) and talks to it over a private unix socket, one JSON message per line.
+// It also watches each agent's output to tell whether it is working or waiting for you.
+// It exits on its own once no session is left and no app is connected.
+const net = require('net');
+const fs = require('fs');
+const pty = require('node-pty');
+
+const SOCK = process.argv[2];
+const MAX_BUF = 200_000; // scrollback kept per session, replayed when the app reconnects
+const QUIET = 5000; // an agent silent this long after working is waiting for you
+const AGENTS = new Set(['claude', 'codex', 'orchestrate']);
+
+const sessions = new Map(); // id → { id, project, tool, proc, buf, exited, state, lastOut, lastIn }
+const clients = new Set();
+let nextId = 1, idleSince = Date.now();
+
+const emit = (msg) => { const line = JSON.stringify(msg) + '\n'; for (const c of clients) c.write(line); };
+const pub = ({ proc, lastOut, lastIn, ...s }) => s;
+const setState = (s, state) => { if (s.state !== state) { s.state = state; emit({ ev: 'state', id: s.id, state }); } };
+
+const ops = {
+  spawn({ project, tool, cwd, cmd, env }) {
+    const proc = pty.spawn(process.env.SHELL || '/bin/zsh', ['-l'], { name: 'xterm-256color', cwd, cols: 100, rows: 30, env });
+    const s = { id: nextId++, project, tool, proc, buf: '', exited: false, state: AGENTS.has(tool) ? 'starting' : null, lastOut: 0, lastIn: 0 };
+    proc.onData((d) => {
+      s.buf = (s.buf + d).slice(-MAX_BUF);
+      emit({ ev: 'data', id: s.id, d });
+      // Output right after a keystroke is only the echo of your typing; anything else means the agent is busy.
+      if (s.state && Date.now() - s.lastIn > 400) { s.lastOut = Date.now(); setState(s, 'working'); }
+    });
+    proc.onExit(() => { s.exited = true; setState(s, null); emit({ ev: 'exit', id: s.id }); });
+    if (cmd) proc.write(cmd + '\r'); // typed into the shell, so the session outlives the tool
+    sessions.set(s.id, s);
+    return pub(s);
+  },
+  list: () => [...sessions.values()].map(pub),
+  write({ id, data }) { const s = sessions.get(id); if (s && !s.exited) { s.lastIn = Date.now(); s.proc.write(data); } },
+  resize({ id, cols, rows }) { const s = sessions.get(id); if (s && !s.exited && cols > 0 && rows > 0) s.proc.resize(cols, rows); },
+  kill({ id }) { const s = sessions.get(id); if (!s) return; if (!s.exited) s.proc.kill(); sessions.delete(id); },
+};
+
+setInterval(() => {
+  for (const s of sessions.values()) if (s.state === 'working' && Date.now() - s.lastOut > QUIET) setState(s, 'waiting');
+  const live = [...sessions.values()].some((s) => !s.exited);
+  if (live || clients.size) idleSince = Date.now();
+  else if (Date.now() - idleSince > 60_000) process.exit(0);
+}, 1000);
+
+try { fs.unlinkSync(SOCK); } catch {}
+const server = net.createServer((c) => {
+  clients.add(c);
+  let rest = '';
+  c.setEncoding('utf8');
+  c.on('data', (chunk) => {
+    const lines = (rest + chunk).split('\n');
+    rest = lines.pop();
+    for (const line of lines) {
+      let m;
+      try { m = JSON.parse(line); } catch { continue; }
+      let result, error;
+      try { result = ops[m.op]?.(m); } catch (e) { error = e.message; }
+      if (m.rid) c.write(JSON.stringify({ rid: m.rid, result, error }) + '\n');
+    }
+  });
+  c.on('close', () => clients.delete(c));
+  c.on('error', () => clients.delete(c));
+});
+server.listen(SOCK, () => fs.chmodSync(SOCK, 0o600));
