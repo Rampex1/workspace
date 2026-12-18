@@ -194,7 +194,6 @@ function badges(p) {
   if (p.dirty) b.push(`<span class="pill warn" title="Uncommitted files">● ${p.dirty} uncommitted</span>`);
   if (p.ahead) b.push(`<span class="pill info" title="Commits not pushed">↑ ${p.ahead}</span>`);
   if (p.behind) b.push(`<span class="pill info" title="Commits to pull">↓ ${p.behind}</span>`);
-  if (p.git && p.remote && !p.upstream) b.push('<span class="pill" title="Branch has no upstream">local branch</span>');
   if (p.git && !p.remote) b.push('<span class="pill warn">no remote</span>');
   if (p.prs) b.push(`<span class="pill acc">${p.prs} PR${p.prs > 1 ? 's' : ''}</span>`);
   if (p.ci?.conclusion === 'failure') b.push('<span class="pill bad">CI failing</span>');
