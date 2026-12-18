@@ -9,7 +9,7 @@ argument-hint: <project description, or paths to the requirement docs>
 
 Project: $ARGUMENTS
 
-**Runs in Claude Code, Codex and the orchestrator.** First read `~/Documents/GitHub/workspace/agents/skills/HOSTS.md` (beside this skill's folder in the workspace repo): it maps the roles below (`researcher`, `reviewer`, a fresh agent, the other vendor) to the tools of where you're running.
+**Runs in Claude Code, Codex and the orchestrator.** First read `~/Documents/GitHub/workspace/agents/skills/HOSTS.md` (beside this skill's folder in the workspace repo): it maps the roles below (`researcher`, `reviewer`, `critic`, a fresh agent, the other vendor) to the tools of where you're running.
 
 You are the orchestrator. The deliverable is a design doc that the user and their mentor can approve with few changes, and a milestone list they can implement one `/feature` run at a time.
 
@@ -73,7 +73,7 @@ For each decision that shapes the design, lay out two or three options (includin
 
 - Choose the option that best serves the requirements, weighted by how much each matters; break ties toward what fits the existing code and is easier to reverse.
 - **Prove what's uncertain.** If an option depends on something that could fail in practice (an API or library behaving as assumed, performance at the required scale, compatibility with the existing code), build the smallest throwaway prototype that settles it, in a separate worktree (`git worktree add --detach <tmp> HEAD`, removed afterwards), and run it. Save what it showed, with the commands and output, as a finding. A run beats an argument.
-- For a decision that is costly to reverse (a data model, a public API, a new service or dependency), first give an independent agent the requirements, the findings and the options, without your preference, and ask it to make the strongest case for the option you're least inclined to pick. Use the other vendor's model (`HOSTS.md`); a fresh general-purpose agent otherwise. Change your choice if its case is better on the requirements.
+- For a decision that is costly to reverse (a data model, a public API, a new service or dependency), first give an independent agent the requirements, the findings and the options, without your preference, and ask it to make the strongest case for the option you're least inclined to pick. Use the other vendor's model (`HOSTS.md`); the `critic`, as devil's advocate, otherwise. Change your choice if its case is better on the requirements.
 
 Don't stop for the user. Append each decision to `research/decisions.md`: the options, the choice, the reasons, "decided by /design", the date, the findings it rests on, whether it's costly to reverse, and what new fact would change it.
 
@@ -115,7 +115,7 @@ Cite every claim about the codebase (`path:line`) and every outside fact (URL). 
 ## 6. Check and review
 
 - **Traceability:** every requirement maps to a part of the design and to a milestone. List any gaps and fix them.
-- **Pre-mortem:** give a fresh agent the doc and requirements and tell it: "It's three months later and this project failed. Write the most likely reasons, most likely first." Treat each plausible reason as a risk: fix the design or add it to Risks with a mitigation.
+- **Pre-mortem:** give the `critic` the doc and requirements (not your reasoning) and tell it: "It's three months later and this project failed. Write the most likely reasons, most likely first." Treat each plausible reason as a risk: fix the design or add it to Risks with a mitigation.
 - **Adversarial review:** give the doc and the requirements (not your reasoning) to reviewers with different lenses: `reviewer` for feasibility and correctness; a general-purpose agent for requirements coverage and clarity to a new reader; and one briefed with `research/findings/team-conventions.md` as the senior engineer on this team who will approve it, checking the design against the team's conventions and the pushback they usually give. Tell the `reviewer` its input is a design doc, not a diff: it checks that every `path:line` claim says what the doc says it does. Ask for findings by severity. Don't pre-judge: never tell a reviewer what not to flag. Fix the real ones; log each rejected finding in `research/decisions.md` with why. If blockers remain after two rounds, report them instead of looping.
 
 ## 7. Make the PDF

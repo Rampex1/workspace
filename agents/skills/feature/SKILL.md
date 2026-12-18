@@ -15,7 +15,7 @@ hooks:
 
 Task: $ARGUMENTS
 
-**Runs in Claude Code, Codex and the orchestrator.** First read `~/Documents/GitHub/workspace/agents/skills/HOSTS.md` (beside this skill's folder in the workspace repo): it maps the roles below (`researcher`, `reviewer`, a fresh agent, the other vendor, the stop gate) to the tools of where you're running.
+**Runs in Claude Code, Codex and the orchestrator.** First read `~/Documents/GitHub/workspace/agents/skills/HOSTS.md` (beside this skill's folder in the workspace repo): it maps the roles below (`researcher`, `reviewer`, `test-writer`, `critic`, `breaker`, a fresh agent, the other vendor, the stop gate) to the tools of where you're running.
 
 **The bar: a pull request the team's reviewer approves without asking for a change.** Most review comments are predictable: the code doesn't look like the team's, CI fails, a case wasn't handled, it does more than asked, or the reviewer can't tell why or how it was tested. Every step below removes one of those causes. Corrections are cheap in a plan and expensive in code, so settle everything before the first edit.
 
@@ -27,7 +27,7 @@ You are the orchestrator. Choose the crew this task needs:
 
 - `researcher` agents for the questions the plan depends on;
 - `test-writer` for the agreed tests;
-- `reviewer` for correctness, and general-purpose agents with a role brief for the other lenses (plan critic, breaker, team senior engineer, simplicity);
+- `critic` to attack the plan, `breaker` for tests that try to make the change fail, `reviewer` for correctness, and general-purpose agents with a role brief for the other lenses (team senior engineer, simplicity);
 - specialists as general-purpose agents with a role brief, only when the task calls for one, for example a security reviewer for auth code, or a migration checker for schema changes.
 
 Skip roles that add nothing; a docs-only change needs no `test-writer` or breaker. If one of the named subagents isn't installed, use `Explore` or `general-purpose` with the same brief. A subagent knows only its brief, so make each brief self-contained: the goal, the relevant files, and what to return. Check what they return against files and test output; don't trust a summary.
@@ -51,7 +51,7 @@ Verify anything a decision rests on by reading the code yourself. Then write the
 - **Assumptions:** what you couldn't confirm, each with the assumption you're making and what it would cost if wrong.
 - **Done means:** the agreed test cases (inputs and expected behaviour, including edge cases and failure paths); every command CI requires; and how you'll use the feature for real (step 4).
 
-**Attack the plan before writing code.** Give a fresh general-purpose agent the task, the plan and `team-conventions.md` (not your reasoning) and tell it: "It's the pull request review and this change got 'request changes'. Write the most likely reasons, most likely first, and anything the plan misses or gets wrong." Fix the plan for every plausible reason; log any you reject in `research/decisions.md` with why. Don't stop for approval: carry on.
+**Attack the plan before writing code.** Give the `critic` the task, the plan and `team-conventions.md` (not your reasoning) and tell it: "It's the pull request review and this change got 'request changes'. Write the most likely reasons, most likely first, and anything the plan misses or gets wrong." Fix the plan for every plausible reason; log any you reject in `research/decisions.md` with why. Don't stop for approval: carry on.
 
 ## Records, branch and rules
 
@@ -87,7 +87,7 @@ Tests prove what they check; a reviewer will try the feature. Run the app, endpo
 
 ## 5. Breaker
 
-Give a fresh general-purpose agent the plan's goal and the changed code's public interface (signatures, endpoints, commands), but not the implementation or your tests, and tell it: "Write tests that make this fail: boundary values, empty and malformed input, wrong types, concurrency and ordering, large input, failures of what it depends on, and anything the goal implies but doesn't spell out. Run them and return each failure with its test." For each failure, decide whether it shows a real bug against the goal (fix it and keep the test) or expects something the goal doesn't ask for (drop the test and log a Ruling). Commit the kept tests with the fix.
+Give the `breaker` the plan's goal and the changed code's public interface (signatures, endpoints, commands), but not the implementation or your tests, and tell it: "Write tests that make this fail: boundary values, empty and malformed input, wrong types, concurrency and ordering, large input, failures of what it depends on, and anything the goal implies but doesn't spell out. Run them and return each failure with its test." For each failure, decide whether it shows a real bug against the goal (fix it and keep the test) or expects something the goal doesn't ask for (drop the test and log a Ruling). Commit the kept tests with the fix.
 
 ## 6. Clean diff
 

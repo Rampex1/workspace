@@ -14,11 +14,11 @@
 
 ## Roles
 
-A skill names roles. The three named ones are the same agents in both hosts: `researcher`, `reviewer` and `test-writer` are defined once in the workspace repo's `agents/subagents/`, and installed for Claude Code (`~/.claude/agents/`) and Codex (`~/.codex/agents/`, by `agents/subagents/to-codex.py`).
+A skill names roles. The five named ones are the same agents in both hosts: `researcher`, `reviewer`, `test-writer`, `critic` and `breaker` are defined once in the workspace repo's `agents/subagents/`, and installed for Claude Code (`~/.claude/agents/`) and Codex (`~/.codex/agents/`, by `agents/subagents/to-codex.py`).
 
 | Role in the skill | Claude Code | Codex |
 | --- | --- | --- |
-| `researcher`, `reviewer`, `test-writer` | that subagent | that agent |
+| `researcher`, `reviewer`, `test-writer`, `critic`, `breaker` | that subagent | that agent |
 | general-purpose agent with a role brief, "a fresh agent" | a general-purpose subagent | a `default` agent |
 | launch them "in parallel, in one message" | several Agent calls in one message | spawn them together and wait for all |
 
