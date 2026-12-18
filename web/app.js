@@ -120,8 +120,8 @@ async function home() {
   for (const p of ps) for (const [k, n] of Object.entries(p.days || {})) { all[k] = (all[k] || 0) + n; (by[k] ||= []).push([p.name, n]); }
   const week = sumDays(all, 7), year = Object.values(all).reduce((a, b) => a + b, 0);
   let streak = 0; for (let i = all[dayKey(new Date())] ? 0 : 1; all[dayKey(new Date(Date.now() - i * DAY))]; i++) streak++;
-  const live = ps.filter((p) => p.group !== 'archive');
-  const dirty = live.reduce((a, p) => a + (p.dirty || 0), 0), prs = live.reduce((a, p) => a + (p.prs || 0), 0);
+  const current = ps.filter((p) => p.group !== 'archive');
+  const dirty = current.reduce((a, p) => a + (p.dirty || 0), 0), prs = current.reduce((a, p) => a + (p.prs || 0), 0);
   const today = ps.filter((p) => lastAt(p) && Date.now() - new Date(lastAt(p)) < DAY).length;
   const hr = new Date().getHours(), first = (data.user || '').split(' ')[0];
   const owners = {}; ps.forEach((p) => { const o = p.repo?.split('/')[0]; if (o) owners[o] = (owners[o] || 0) + 1; });
@@ -138,7 +138,7 @@ async function home() {
     <section class="hello">
       <div class="me">${avatar}<div><div class="date">${new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <h1>${greet}</h1>
-        <p>${owner ? `<a href="https://github.com/${esc(owner)}" target="_blank" rel="noopener" style="color:var(--ink)">@${esc(owner)}</a> · ` : ''}${live.length} active projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div></div>
+        <p>${owner ? `<a href="https://github.com/${esc(owner)}" target="_blank" rel="noopener" style="color:var(--ink)">@${esc(owner)}</a> · ` : ''}${current.length} active projects · ${today} touched in the last day · ${year.toLocaleString()} commits this year</p></div></div>
       <div class="stats">
         <div class="stat"><b>${week}</b><span>commits · 7d</span></div>
         <div class="stat"><b>${streak}</b><span>day streak</span></div>
