@@ -334,12 +334,19 @@ def new_project(name, group):
     d.mkdir()  # FileExistsError if it's taken
     (d / "README.md").write_text(f"# {pretty(name)}\n")
     git(d, "init", "-q")
+    git(d, "add", "README.md")
+    git(d, "commit", "-q", "-m", f"Start {pretty(name)}")
     if group != "projects":  # projects is the default tab: not listed in groups.json
         f = HERE / "groups.json"
         groups = json.loads(f.read_text()) if f.exists() else {}
         groups.setdefault(group, []).append(name)
         f.write_text("{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in groups.items()) + "\n}\n")
-    return {"name": name}
+    # a private GitHub repo with the first commit pushed (the public site shows it either way, code stays private)
+    r = subprocess.run(["gh", "repo", "create", name, "--private", "--source", ".", "--remote", "origin", "--push"],
+                       cwd=d, capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        return {"name": name, "warning": "Made locally, but not on GitHub: " + (r.stderr.strip().splitlines() or ["gh failed"])[-1]}
+    return {"name": name, "repo": r.stdout.strip().splitlines()[-1] if r.stdout.strip() else None}
 
 
 def export(out):

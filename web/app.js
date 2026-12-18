@@ -36,6 +36,7 @@ const ICONS = {
   dev: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   resources: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   attention: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
@@ -69,7 +70,6 @@ function age(iso) {
 }
 const sumDays = (days, n) => { let t = 0; const now = new Date(); for (let i = 0; i < n; i++) t += days?.[dayKey(new Date(now - i * DAY))] || 0; return t; };
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 1600); }
-async function copy(text, label) { try { await navigator.clipboard.writeText(text); toast(`Copied ${label}`); } catch { prompt('Copy:', text); } }
 const LANG_HUE = { Python: 250, TypeScript: 225, JavaScript: 95, GDScript: 200, Astro: 25, HTML: 40, CSS: 300, Shell: 140, TeX: 170, Shader: 330, Jupyter: 60, Java: 15, 'C++': 340, C: 0, Go: 190, Rust: 30, SQL: 270, Svelte: 10, Vue: 150 };
 const langColor = (n) => `oklch(0.72 0.12 ${LANG_HUE[n] ?? hue(n)})`;
 function langBar(langs, legend = false) {
@@ -225,8 +225,8 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
       <section>
         <div class="ph" style="margin-top:4px;align-items:center">
           <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v))]).map(([v, l, in_]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${icon(v)}${l} <span style="opacity:.55">${in_.length}</span>${v !== filter && in_.some(needsYou) ? '<i class="attn-dot" title="Something here needs attention"></i>' : ''}</button>`).join('')}</div>
-          ${owner && filter !== 'archive' ? `<button type="button" class="new-btn" title="New project in ${esc(Object.fromEntries(TABS)[filter])}">+ New</button>` : ''}
-          ${waiting.length ? `<button type="button" class="attn" aria-pressed="${onlyAttention}" title="Uncommitted or unpushed work, open PRs, failing CI">${icon('attention')}${waiting.length} need${waiting.length === 1 ? 's' : ''} attention</button>` : ''}</div>
+          ${waiting.length ? `<button type="button" class="attn" aria-pressed="${onlyAttention}" title="Uncommitted or unpushed work, open PRs, failing CI">${icon('attention')}${waiting.length} need${waiting.length === 1 ? 's' : ''} attention</button>` : ''}
+          ${owner && filter !== 'archive' ? `<button type="button" class="new-btn" title="New project in ${esc(Object.fromEntries(TABS)[filter])}: a folder, a README, a first commit and a private GitHub repo">${icon('plus')}New project</button>` : ''}</div>
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}">
@@ -324,14 +324,14 @@ async function project(name, reuse) {
 
   const typing = !!document.activeElement?.closest?.('.term');
   app.innerHTML = `<div class="fade-in" style="--h:${h}">
-    <header class="p-hero">${glyph(p)}
+    <header class="p-hero">${glyph(p)}${p.repo ? (!owner && p.public === false
+      ? `<span class="gh-link private" title="Private repository on GitHub">${icon('github')}</span>`
+      : `<a class="gh-link" href="https://github.com/${esc(p.repo)}" target="_blank" rel="noopener" title="${esc(p.repo)} on GitHub" aria-label="${esc(p.repo)} on GitHub">${icon('github')}</a>`) : ''}
       <div><h1>${esc(pretty(p.name))}</h1><p>${esc(p.desc) || 'No README yet.'}</p>
         <div class="chips">
           ${p.git ? `<span class="pill acc">⎇ ${esc(p.branch)}</span>` : '<span class="pill">not a git repo</span>'}
-          ${p.repo ? `<a class="pill" href="https://github.com/${esc(p.repo)}" target="_blank" rel="noopener">↗ ${esc(p.repo)}</a>` : ''}
           ${p.repo && g.prs.length ? `<a class="pill acc" href="https://github.com/${esc(p.repo)}/pulls" target="_blank" rel="noopener">${g.prs.length} open PR${g.prs.length > 1 ? 's' : ''}</a>` : ''}
           ${p.ci ? `<a class="pill ${p.ci.conclusion === 'success' ? 'ok' : p.ci.conclusion === 'failure' ? 'bad' : 'warn'}" href="${esc(p.ci.url)}" target="_blank" rel="noopener">CI ${esc(p.ci.conclusion || '')}</a>` : ''}
-          ${owner ? `<button class="pill" type="button" data-copy="${esc(p.path)}" data-label="path">⧉ copy path</button>` : ''}
         </div>
         ${owner ? `<div class="launch" role="group" aria-label="${desk ? 'New session' : 'Open in Rex'}">
           <span class="launch-label">${desk ? 'New session' : 'Open in Rex'}</span>
@@ -388,7 +388,6 @@ async function project(name, reuse) {
     const t = document.createElement('span'); t.className = a.className; t.textContent = a.classList.contains('pill') && !a.classList.contains('acc') ? '🔒 private repo' : a.textContent; a.replaceWith(t); });
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { docTab[name] = b.dataset.tab; project(name, true); }));
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
-  app.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy, b.dataset.label)));
   app.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => (desk ? newSession(p.name, b.dataset.launch) : launch(p.name, b))));
   if (desk) mountSessions(p.name, typing);
 }
@@ -583,7 +582,7 @@ function newProject(btn) {
   input.focus();
   const cancel = () => home(false, true);
   input.addEventListener('keydown', (e) => { if (e.key === 'Escape') cancel(); });
-  input.addEventListener('blur', () => { if (!input.value.trim()) cancel(); });
+  input.addEventListener('blur', () => { if (!input.value.trim() && !input.disabled) cancel(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     input.disabled = true;
@@ -591,6 +590,7 @@ function newProject(btn) {
       const r = await fetch(base + 'api/new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: input.value.trim(), group }) });
       const res = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
       if (res.error) throw new Error(res.error);
+      if (res.warning) toast(res.warning);
       cache.set('api/projects', await api('api/projects', true));
       location.hash = '#/p/' + encodeURIComponent(res.name);
     } catch (x) { err.textContent = x.message; input.disabled = false; input.focus(); }
