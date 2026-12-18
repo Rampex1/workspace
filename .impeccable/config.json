@@ -20,6 +20,16 @@
         ],
         "createdAt": "2026-12-18T04:42:00.155Z",
         "reason": "Claude: docs/style.css is the generated copy of web/style.css; same neutral markdown blockquote rule already ignored there, not a card accent"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "web/index.html",
+          "web/style.css"
+        ],
+        "createdAt": "2026-12-18T06:23:19.952Z",
+        "reason": "Claude: the neon LED glow on a pitch-black background is the user's explicit brief for the Tokyo Night Neon theme (chosen over calmer drafts)"
       }
     ]
   }
