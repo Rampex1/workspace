@@ -488,7 +488,7 @@ if (desk) {
   desk.onData((id, d) => { const s = sessions.get(id); if (s) s.term ? s.term.write(d) : (s.pending += d); });
   desk.onExit((id) => { const s = sessions.get(id); if (!s) return; s.exited = true; s.term?.write('\r\n\x1b[2m[session ended]\x1b[0m\r\n'); refreshSessions(); });
   // ponytail: output between list() and its reply is dropped after a reload; tag chunks with offsets if it shows.
-  desk.list().then((list) => { list.forEach((s) => sessions.set(s.id, { ...s, pending: s.buf })); paintSessions(); });
+  desk.list().then((list) => { list.forEach((s) => sessions.set(s.id, { ...s, pending: s.buf })); nameSessions(); paintSessions(); });
   desk.onState((id, state) => { const s = sessions.get(id); if (s) { s.state = state; paintSessions(); } });
   desk.onGoto((id) => { const s = sessions.get(id); if (!s) return; activeSession[s.project] = id; location.hash === '#/p/' + encodeURIComponent(s.project) ? mountSessions(s.project, true) : (location.hash = '#/p/' + encodeURIComponent(s.project)); });
   addEventListener('focus', () => desk.seen(onScreen()));
@@ -505,7 +505,12 @@ const liveSessions = () => [...sessions.values()].filter((s) => !s.exited);
 // Tab names: yours (double-click a tab), else the tool's, numbered within the project: Claude, Claude 2, …
 function nameSessions() {
   const n = {};
-  for (const s of sessions.values()) { const k = s.project + '/' + s.tool; n[k] = (n[k] || 0) + 1; s.name = s.title || TOOL_NAMES[s.tool][0] + (n[k] > 1 ? ' ' + n[k] : ''); }
+  for (const s of sessions.values()) {
+    const k = s.project + '/' + s.tool; n[k] = (n[k] || 0) + 1;
+    s.name = s.title || TOOL_NAMES[s.tool][0] + (n[k] > 1 ? ' ' + n[k] : '');
+    const sent = s.name + '\n' + (s.title || ''); // tell the session keeper, so the agent can read its own name
+    if (!s.exited && s.sent !== sent) { s.sent = sent; desk?.name?.(s.id, s.name, s.title || ''); }
+  }
 }
 
 // Listening (the mic button): start with a tab's name, then say what it should do: "Claude 2, run the tests".
@@ -749,7 +754,6 @@ async function mountSessions(project, focus) {
   if (focus) cur.term.focus();
 }
 
-// ponytail: the name lives in this window only; send it to ptyd (like the bell) if it must survive an app restart.
 function renameSession(b, s, project) {
   const input = document.createElement('input');
   input.className = 'stab-name'; input.value = s.name; input.size = Math.max(s.name.length, 6); input.setAttribute('aria-label', 'Session name');

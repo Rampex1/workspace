@@ -121,6 +121,7 @@ ipcMain.handle('pty:list', async (e) => {
   return list.map((s) => ({ ...s, unseen: meta.get(s.id)?.unseen || false }));
 });
 ipcMain.on('pty:write', (e, id, data) => { if (ours(e)) tell('write', { id, data }); });
+ipcMain.on('pty:name', (e, id, name, title) => { if (ours(e)) tell('name', { id, name: String(name), title: String(title || '') }); });
 ipcMain.on('pty:resize', (e, id, cols, rows) => { if (ours(e)) tell('resize', { id, cols, rows }); });
 ipcMain.on('pty:kill', (e, id) => { if (!ours(e)) return; tell('kill', { id }); meta.delete(id); badge(); });
 ipcMain.on('pty:seen', (e, id) => { // the page shows this session now

@@ -18,6 +18,11 @@ const AGENTS = new Set(['claude', 'codex', 'orchestrate']);
 const BELLS = path.join(os.homedir(), '.claude', 'notify-phone.d');
 const bellFile = (s) => path.join(BELLS, 'ws-' + s.key);
 const unbell = (s) => { s.bell = false; fs.rmSync(bellFile(s), { force: true }); };
+// Tab names, for the agents: ~/.workspace/sessions/<WORKSPACE_SESSION> holds the name on the session's tab, so it can
+// read what you call it ("Claude 3"). `title` is your own name for it, kept here so it survives an app restart.
+const NAMES = path.join(os.homedir(), '.workspace', 'sessions');
+const nameFile = (s) => path.join(NAMES, s.key);
+const forget = (s) => { unbell(s); fs.rmSync(nameFile(s), { force: true }); };
 
 const sessions = new Map(); // id → { id, project, tool, proc, buf, exited, state, lastOut, lastIn }
 const clients = new Set();
@@ -38,7 +43,7 @@ const ops = {
       // Output right after a keystroke is only the echo of your typing; anything else means the agent is busy.
       if (s.state && Date.now() - s.lastIn > 400) { s.lastOut = Date.now(); setState(s, 'working'); }
     });
-    proc.onExit(() => { s.exited = true; unbell(s); setState(s, null); emit({ ev: 'exit', id: s.id }); });
+    proc.onExit(() => { s.exited = true; forget(s); setState(s, null); emit({ ev: 'exit', id: s.id }); });
     if (cmd) proc.write(cmd + '\r'); // typed into the shell, so the session outlives the tool
     sessions.set(s.id, s);
     return pub(s);
@@ -46,7 +51,14 @@ const ops = {
   list: () => [...sessions.values()].map(pub),
   write({ id, data }) { const s = sessions.get(id); if (s && !s.exited) { s.lastIn = Date.now(); s.proc.write(data); } },
   resize({ id, cols, rows }) { const s = sessions.get(id); if (s && !s.exited && cols > 0 && rows > 0) s.proc.resize(cols, rows); },
-  kill({ id }) { const s = sessions.get(id); if (!s) return; unbell(s); if (!s.exited) s.proc.kill(); sessions.delete(id); },
+  kill({ id }) { const s = sessions.get(id); if (!s) return; forget(s); if (!s.exited) s.proc.kill(); sessions.delete(id); },
+  name({ id, name, title }) {
+    const s = sessions.get(id);
+    if (!s || s.exited) return;
+    s.title = String(title || '').slice(0, 40);
+    fs.mkdirSync(NAMES, { recursive: true });
+    fs.writeFileSync(nameFile(s), String(name).replace(/[\r\n]/g, ' ').slice(0, 40) + '\n');
+  },
   bell({ id, on, title }) {
     const s = sessions.get(id);
     if (!s || s.exited) return;
