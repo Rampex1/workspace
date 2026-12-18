@@ -571,19 +571,26 @@ html.sess-full .bar { -webkit-app-region: no-drag; }
 @keyframes boot-run { from { stroke-dashoffset: 0; opacity: .85; } to { stroke-dashoffset: -100; opacity: .85; } }
 @keyframes boot-in { from { opacity: 0; transform: translateX(-4px); } }
 @keyframes boot-blink { 50% { opacity: 0; } }
-/* the progress bar, and a little runner on its leading edge, arms and legs swinging */
-#boot .track { --w: 280px; position: relative; width: var(--w); height: 4px; border-radius: 4px; background: #15151f; }
+/* the progress bar, and a little cartoon runner on its leading edge: a screen for a head (the logo's), smiling and
+   blinking, antenna bobbing, sneakers, speed lines behind */
+#boot .track { --w: min(560px, 70vw); position: relative; width: var(--w); height: 5px; margin-top: 40px; border-radius: 5px; background: #15151f; }
 #boot .fill { width: calc(var(--p, 0) * 100%); height: 100%; border-radius: inherit; transition: width .45s ease-out;
-  background: linear-gradient(90deg, #19e3b6, #5b8cff, #b07bff, #ff5fc8) 0 0 / var(--w) 100%; box-shadow: 0 0 10px rgb(91 140 255 / .6); }
-#boot .runner { position: absolute; bottom: 3px; left: calc(var(--p, 0) * 100%); width: 34px; height: 40px; margin-left: -18px; overflow: visible; transition: left .45s ease-out;
-  fill: none; stroke: #eef2ff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgb(91 140 255 / .9)); animation: boot-bob .2s ease-in-out infinite alternate; }
-#boot .runner circle { fill: #eef2ff; stroke: none; }
-#boot .runner .leg { transform-box: view-box; transform-origin: 11.5px 16.5px; animation: boot-stride .4s ease-in-out infinite alternate; }
-#boot .runner .arm { transform-box: view-box; transform-origin: 12.6px 10.5px; animation: boot-stride .4s ease-in-out infinite alternate-reverse; }
-#boot .runner .l2, #boot .runner .a2 { animation-direction: alternate-reverse; }
-#boot .runner .a2 { animation-direction: alternate; }
-@keyframes boot-stride { from { transform: rotate(-38deg); } to { transform: rotate(38deg); } }
-@keyframes boot-bob { to { transform: translateY(-1.5px); } }
+  background: linear-gradient(90deg, #19e3b6, #5b8cff, #b07bff, #ff5fc8) 0 0 / var(--w) 100%; box-shadow: 0 0 12px rgb(91 140 255 / .6); }
+#boot .runner { position: absolute; bottom: 4px; left: calc(var(--p, 0) * 100%); width: 70px; height: 82px; margin-left: -42px; overflow: visible; transition: left .45s ease-out;
+  filter: drop-shadow(0 0 6px rgb(91 140 255 / .55)); animation: boot-bob .18s ease-in-out infinite alternate; }
+#boot .runner .leg { transform-box: view-box; transform-origin: 27px 35px; animation: boot-stride .36s ease-in-out infinite alternate; }
+#boot .runner .arm { transform-box: view-box; transform-origin: 27px 27px; animation: boot-swing .36s ease-in-out infinite alternate; }
+#boot .runner .l2, #boot .runner .a1 { animation-direction: alternate-reverse; }
+#boot .runner .head { transform-box: view-box; transform-origin: 27px 24px; transform: rotate(6deg); }
+#boot .runner .ant { transform-box: view-box; transform-origin: 27px 5px; animation: boot-wobble .36s ease-in-out infinite alternate; }
+#boot .runner .eyes { transform-box: view-box; transform-origin: 27px 12.5px; animation: boot-wink 3s infinite; }
+#boot .runner .speed path { stroke-dasharray: 8 6; animation: boot-speed .3s linear infinite; }
+@keyframes boot-stride { from { transform: rotate(-40deg); } to { transform: rotate(40deg); } }
+@keyframes boot-swing { from { transform: rotate(-55deg); } to { transform: rotate(55deg); } }
+@keyframes boot-bob { to { transform: translateY(-3px); } }
+@keyframes boot-wobble { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+@keyframes boot-wink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes boot-speed { to { stroke-dashoffset: 14; } }
 @keyframes boot-float { 0%, 100% { transform: translateY(4px); } 50% { transform: translateY(-6px); } }
 #boot.gone { opacity: 0; pointer-events: none; }
 
