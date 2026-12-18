@@ -357,6 +357,7 @@ async function project(name, reuse) {
       <div><h1>${esc(pretty(p.name))}</h1><p>${esc(p.desc) || 'No README yet.'}</p>
         <div class="chips">
           ${p.git ? `<span class="pill acc">⎇ ${esc(p.branch)}</span>` : '<span class="pill">not a git repo</span>'}
+          ${owner && p.git && p.dirty ? `<button type="button" class="pill commit-btn" title="See what changed, then commit and push it">${icon('upload')}Commit &amp; push ${p.dirty} change${p.dirty > 1 ? 's' : ''}</button>` : ''}
           ${p.repo && g.prs.length ? `<a class="pill acc" href="https://github.com/${esc(p.repo)}/pulls" target="_blank" rel="noopener">${g.prs.length} open PR${g.prs.length > 1 ? 's' : ''}</a>` : ''}
           ${p.ci ? `<a class="pill ${p.ci.conclusion === 'success' ? 'ok' : p.ci.conclusion === 'failure' ? 'bad' : 'warn'}" href="${esc(p.ci.url)}" target="_blank" rel="noopener">CI ${esc(p.ci.conclusion || '')}</a>` : ''}
         </div>
@@ -425,6 +426,7 @@ async function project(name, reuse) {
   app.querySelectorAll('details[data-run]').forEach((d) => d.addEventListener('toggle', () => (d.open ? openRuns.add(d.dataset.run) : openRuns.delete(d.dataset.run))));
   app.querySelectorAll('[data-resume]').forEach((b) => b.addEventListener('click', () => newSession(p.name, b.dataset.tool, { resume: b.dataset.resume, sub: b.dataset.sub })));
   app.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => newSession(p.name, b.dataset.launch)));
+  app.querySelectorAll('.commit-btn').forEach((b) => b.addEventListener('click', () => commitDialog(p.name)));
   app.querySelectorAll('[data-locked]').forEach((b) => b.addEventListener('click', () => toast('Read-only: sessions only start in the owner\u2019s desktop app')));
   if (desk) mountSessions(p.name, typing);
 }
@@ -645,6 +647,44 @@ async function mountSessions(project, focus) {
   const fit = () => { if (cur.el.isConnected) cur.fit.fit(); };
   fit(); new ResizeObserver(fit).observe(slot);
   if (focus) cur.term.focus();
+}
+
+// Commit and push: Claude reads the changes and says what they do in plain words, writes the message; you confirm.
+async function commitDialog(name) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'commit-dlg';
+  dlg.innerHTML = `<h3>Commit &amp; push · ${esc(pretty(name))}</h3><div class="body"><p class="reading"><span class="spin"></span>Reading your changes…</p></div>`;
+  document.body.append(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg && !dlg.dataset.busy) dlg.close(); });
+  dlg.showModal();
+  const post = async (path, body) => {
+    const r = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  };
+  const c = await post('api/changes', { project: name });
+  const body = dlg.querySelector('.body');
+  if (c.error || !c.files?.length) { body.innerHTML = `<p>${esc(c.error || 'Nothing to commit.')}</p><div class="actions"><button type="button" class="ghost">Close</button></div>`; body.querySelector('button').onclick = () => dlg.close(); return; }
+  body.innerHTML = `<p class="summary">${esc(c.summary)}</p>
+    <label>Message<input name="msg" value="${esc(c.message)}" spellcheck="true" autocomplete="off"></label>
+    <details><summary>${c.files.length} file${c.files.length > 1 ? 's' : ''}</summary><ul>${c.files.map((f) => `<li><em class="${f.status}">${f.status}</em><code>${esc(f.path)}</code></li>`).join('')}</ul></details>
+    ${c.held.length ? `<p class="held">${icon('lock')}Left out: ${c.held.map((h) => `<code>${esc(h.path)}</code> (${esc(h.why)})`).join(', ')}</p>` : ''}
+    <p class="err" role="alert"></p>
+    <div class="actions"><button type="button" class="ghost">Cancel</button><button type="button" class="go">${icon('upload')}Commit &amp; push</button></div>`;
+  const input = body.querySelector('input'), go = body.querySelector('.go'), err = body.querySelector('.err');
+  body.querySelector('.ghost').onclick = () => dlg.close();
+  input.focus(); input.select();
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
+  go.onclick = async () => {
+    go.disabled = input.disabled = true; dlg.dataset.busy = '1'; err.textContent = '';
+    const r = await post('api/commit', { project: name, message: input.value });
+    delete dlg.dataset.busy;
+    if (r.error) { err.textContent = r.error; go.disabled = input.disabled = false; return; }
+    dlg.close();
+    toast(r.pushed ? `Committed ${r.sha} and pushed to ${r.branch}` : `Committed ${r.sha}. ${r.note || ''}`);
+    cache.delete('api/project/' + encodeURIComponent(name)); cache.delete('api/projects');
+    project(name);
+  };
 }
 
 // New project in the open tab: the button turns into a name field; Enter creates the folder, Esc cancels.

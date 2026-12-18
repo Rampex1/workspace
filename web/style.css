@@ -482,3 +482,35 @@ html.app[data-theme] .sessions.full, html.app[data-theme] .sessions.full:focus-w
 .run-chip[data-state="waiting"] em i { background: var(--warn); animation: breathe .9s ease-in-out infinite; }
 .run-chip:hover { border-color: var(--acc); }
 @media (prefers-reduced-motion: reduce) { .stab i, .run-chip em i { animation: none !important; } }
+
+/* commit and push */
+.commit-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border-color: color-mix(in oklab, var(--warn) 60%, transparent); color: var(--ink); background: color-mix(in oklab, var(--warn) 10%, transparent); }
+.commit-btn .ic { width: 13px; height: 13px; color: var(--warn); }
+.commit-btn:hover { background: color-mix(in oklab, var(--warn) 18%, transparent); }
+.commit-dlg { width: min(620px, 92vw); padding: 22px 24px; border-radius: 16px; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); }
+.commit-dlg::backdrop { background: rgb(0 0 0 / .6); backdrop-filter: blur(3px); }
+.commit-dlg h3 { margin: 0 0 14px; font: 700 17px var(--display); }
+.commit-dlg .summary { margin: 0 0 16px; font-size: 14.5px; line-height: 1.55; color: var(--ink2); }
+.commit-dlg label { display: grid; gap: 6px; font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.commit-dlg input { padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); font: 500 14px var(--sans); text-transform: none; letter-spacing: 0; }
+.commit-dlg input:focus { outline: none; border-color: var(--acc); }
+.commit-dlg details { margin-top: 14px; font-size: 13px; }
+.commit-dlg summary { cursor: pointer; color: var(--muted); }
+.commit-dlg ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 200px; overflow: auto; display: grid; gap: 3px; }
+.commit-dlg li { display: flex; gap: 10px; align-items: baseline; }
+.commit-dlg li em { font: 500 10.5px var(--mono); font-style: normal; width: 52px; color: var(--muted); }
+.commit-dlg li em.new { color: var(--ok, #39ff88); } .commit-dlg li em.deleted { color: var(--bad); }
+.commit-dlg code { font: 500 12px var(--mono); color: var(--ink2); }
+.commit-dlg .held { display: flex; gap: 8px; align-items: baseline; margin: 14px 0 0; font-size: 12.5px; color: var(--muted); }
+.commit-dlg .held .ic { width: 13px; height: 13px; flex: none; color: var(--warn); }
+.commit-dlg .err { margin: 10px 0 0; color: var(--bad); font-size: 13px; }
+.commit-dlg .err:empty { display: none; }
+.commit-dlg .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.commit-dlg .actions button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border-radius: 9px; font: 600 13.5px var(--sans); cursor: pointer; }
+.commit-dlg .ghost { border: 1px solid var(--line2); background: none; color: var(--ink2); }
+.commit-dlg .go { border: 1px solid var(--info); background: color-mix(in oklab, var(--info) 16%, transparent); color: var(--ink); }
+.commit-dlg .go .ic { width: 14px; height: 14px; color: var(--info); }
+.commit-dlg .go:disabled { opacity: .5; cursor: progress; }
+.commit-dlg .reading { display: flex; align-items: center; gap: 10px; margin: 6px 0; color: var(--muted); }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line2); border-top-color: var(--info); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

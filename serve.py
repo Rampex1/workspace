@@ -448,7 +448,7 @@ def listing():
     return {"root": str(ROOT), "projects": ps}
 
 
-_cache = {"at": 0.0, "data": None, "busy": False}
+_listing = {"at": 0.0, "data": None, "busy": False}
 _lock = threading.Lock()
 
 
@@ -458,17 +458,104 @@ def cached_listing(fresh=False):
     def rebuild():
         data = listing()
         with _lock:
-            _cache.update(at=time.time(), data=data, busy=False)
+            _listing.update(at=time.time(), data=data, busy=False)
         return data
     with _lock:
-        data = _cache["data"]
-        if data is not None and not fresh and time.time() - _cache["at"] > 10 and not _cache["busy"]:
-            _cache["busy"] = True
+        data = _listing["data"]
+        if data is not None and not fresh and time.time() - _listing["at"] > 10 and not _listing["busy"]:
+            _listing["busy"] = True
             threading.Thread(target=rebuild, daemon=True).start()
     return data if data is not None and not fresh else rebuild()
 
 
 NEW_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
+# ---------- one-click commit and push ----------
+SECRETISH = re.compile(r"(^|/)(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_(rsa|ed25519|ecdsa)|credentials[^/]*\.json|.*secret[^/]*|\.npmrc|\.netrc)$", re.I)
+BIG = 50 * 1024 * 1024  # GitHub refuses files over 100 MB; anything this big is left for you to decide
+
+
+def _changed(p):
+    """Every changed or new file (ignored ones excluded), and the ones held back: secret-looking or too big."""
+    files, held = [], []
+    for line in git(p, "status", "--porcelain", "-uall", "-z").split("\0"):
+        if len(line) < 4:
+            continue
+        st, rel = line[:2].strip() or "?", line[3:]
+        if st.startswith("R"):
+            continue  # the rename's old name follows as its own entry; git add -A handles both
+        f = p / rel
+        size = f.stat().st_size if f.is_file() else 0
+        if st != "D" and SECRETISH.search(rel):
+            held.append({"path": rel, "why": "looks like a secret"})
+        elif size > BIG:
+            held.append({"path": rel, "why": f"{size // 1048576} MB"})
+        else:
+            files.append({"path": rel, "status": {"??": "new", "A": "new", "D": "deleted"}.get(st, "changed")})
+    return files, held
+
+
+def changes(p):
+    """What would be committed, with a plain-words summary and a commit message written by Claude."""
+    files, held = _changed(p)
+    if not files:
+        return {"files": [], "held": held, "summary": "Nothing to commit.", "message": ""}
+    has_head = bool(git(p, "rev-parse", "--verify", "-q", "HEAD").strip())
+    diff = git(p, "diff", "HEAD", "--stat") + "\n" + git(p, "diff", "HEAD")[:60_000] if has_head else ""
+    new = [f["path"] for f in files if f["status"] == "new"]
+    for rel in new:  # untracked files aren't in git diff: show the start of the small text ones
+        if len(diff) > 60_000:
+            break
+        try:
+            f = p / rel
+            if f.stat().st_size < 100_000:
+                diff += f"\n--- new file: {rel}\n" + "\n".join(f.read_text(errors="strict").splitlines()[:40])
+        except (OSError, UnicodeDecodeError):
+            pass
+    prompt = ("Below are the uncommitted changes in a project. Reply with JSON only, no code fence: "
+              '{"summary": "<2 short sentences in plain words: what this work does, for someone who did not read the code>", '
+              '"message": "<a git commit message: one line under 72 characters, imperative mood>"}\n\n'
+              f"Project: {p.name}\nNew files ({len(new)}): {', '.join(new[:80])}\n\n{diff}")
+    summary, message = None, None
+    try:
+        r = subprocess.run(["claude", "-p", "--model", "haiku"], input=prompt, capture_output=True, text=True, timeout=120, cwd=p)
+        out = re.search(r"\{.*\}", r.stdout, re.S)
+        if out:
+            d = json.loads(out.group(0))
+            summary, message = d.get("summary"), d.get("message")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    n = len(files)
+    return {"files": files, "held": held, "summary": summary or f"{n} file{'s' if n > 1 else ''} changed.",
+            "message": (message or f"Update {n} file{'s' if n > 1 else ''}").strip().splitlines()[0][:200]}
+
+
+def commit_push(p, msg):
+    files, held = _changed(p)
+    if not files:
+        return {"error": "Nothing to commit"}
+    # Stage everything except what's held back, then make sure none of that slipped in.
+    if subprocess.run(["git", "add", "-A", "--", ".", *[f":(exclude,literal){h['path']}" for h in held]], cwd=p, capture_output=True).returncode:
+        return {"error": "git add failed"}
+    staged = set(git(p, "diff", "--cached", "--name-only", "-z").split("\0"))
+    if staged & {h["path"] for h in held}:
+        subprocess.run(["git", "reset", "-q"], cwd=p)
+        return {"error": "A held-back file was staged, so nothing was committed"}
+    r = subprocess.run(["git", "commit", "-q", "-m", msg], cwd=p, capture_output=True, text=True)
+    if r.returncode:
+        return {"error": (r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else "git commit failed"}
+    sha, branch = git(p, "rev-parse", "--short", "HEAD").strip(), git(p, "branch", "--show-current").strip()
+    out = {"sha": sha, "branch": branch, "files": len(files), "held": held}
+    if not git(p, "remote").strip():
+        return {**out, "pushed": False, "note": "No GitHub remote, so it's committed here only"}
+    upstream = git(p, "rev-parse", "--abbrev-ref", "@{u}").strip()
+    r = subprocess.run(["git", "push", "-q"] if upstream else ["git", "push", "-q", "-u", "origin", "HEAD"], cwd=p, capture_output=True, text=True, timeout=120)
+    if r.returncode:
+        last = (r.stderr.strip().splitlines() or ["git push failed"])[-1]
+        return {**out, "pushed": False, "note": f"Committed, but the push failed: {last}"}
+    _listing["at"] = 0.0  # the cards should show it right away
+    return {**out, "pushed": True}
 
 
 def new_project(name, group):
@@ -573,7 +660,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.local() or self.headers.get("Origin") not in ORIGINS:
             return self.send_error(403)
         path = urlparse(self.path).path
-        if path not in ("/api/launch", "/api/new"):
+        if path not in ("/api/launch", "/api/new", "/api/changes", "/api/commit"):
             return self.send_error(404)
         try:
             body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)))
@@ -589,6 +676,16 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.json({"error": f"{name} already exists"}, 409)
             except OSError as e:
                 return self.json({"error": str(e)}, 500)
+        if path in ("/api/changes", "/api/commit"):
+            name = body.get("project")
+            if name not in {d.name for d in projects()}:
+                return self.send_error(400)
+            if path == "/api/changes":
+                return self.json(changes(ROOT / name))
+            msg = str(body.get("message", "")).strip()
+            if not msg:
+                return self.json({"error": "Write a commit message"}, 400)
+            return self.json(commit_push(ROOT / name, msg))
         name, tool = body.get("project"), body.get("tool")
         if name not in {d.name for d in projects()} or tool not in TOOLS:
             return self.send_error(400)
