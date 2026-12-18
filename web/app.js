@@ -182,9 +182,9 @@ async function home() {
       ${calendar(all, 'var(--heat-h)', (k, n) => n ? `${k}: ${n} commits\n${by[k].sort((a, b) => b[1] - a[1]).map(([p, c]) => `  ${pretty(p)}  ${c}`).join('\n')}` : `${k}: no commits`)}</section>
     <div class="home-grid">
       <section>
-        <div class="ph" style="margin-top:4px"><h2>Projects</h2><span class="count">${shown.length}</span>
-          ${waiting.length ? `<button type="button" class="attn" aria-pressed="${onlyAttention}" title="Uncommitted or unpushed work, open PRs, failing CI">${icon('attention')}${waiting.length} need${waiting.length === 1 ? 's' : ''} attention</button>` : ''}
-          <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v))]).map(([v, l, in_]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${icon(v)}${l} <span style="opacity:.55">${in_.length}</span>${v !== filter && in_.some(needsYou) ? '<i class="attn-dot" title="Something here needs attention"></i>' : ''}</button>`).join('')}</div></div>
+        <div class="ph" style="margin-top:4px;align-items:center">
+          <div class="filters" role="group">${TABS.map(([v, l]) => [v, l, ps.filter((p) => inTab(p, v))]).map(([v, l, in_]) => `<button type="button" data-f="${v}" class="${filter === v ? 'on' : ''}">${icon(v)}${l} <span style="opacity:.55">${in_.length}</span>${v !== filter && in_.some(needsYou) ? '<i class="attn-dot" title="Something here needs attention"></i>' : ''}</button>`).join('')}</div>
+          ${waiting.length ? `<button type="button" class="attn" aria-pressed="${onlyAttention}" title="Uncommitted or unpushed work, open PRs, failing CI">${icon('attention')}${waiting.length} need${waiting.length === 1 ? 's' : ''} attention</button>` : ''}</div>
         <div class="cards">${shown.map((p) => {
           const h = hue(p.name);
           return `<a class="card" href="#/p/${encodeURIComponent(p.name)}" style="--h:${h}">
