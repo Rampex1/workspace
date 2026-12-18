@@ -8,7 +8,7 @@ python3 serve.py   # → http://localhost:4747
 
 Read-only and local-only: the server binds to 127.0.0.1 and refuses requests from other hosts. Every project folder next to this one shows up automatically. It needs no dependencies beyond Python 3, git and (optionally) `gh`.
 
-`config/` holds the terminal setup that runs alongside it (Neovim, Ghostty, the nightsky screensaver); see its README.
+`orchestrator/` is the `orchestrate` command behind the Orchestrator button (copied from the workflow repo; installed with `uv tool install --editable orchestrator`, so edits here apply right away). `config/` holds the terminal setup that runs alongside it (Neovim, Ghostty, the nightsky screensaver); see its README.
 
 ## Public snapshot
 
