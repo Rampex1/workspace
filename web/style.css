@@ -131,12 +131,27 @@ html.app[data-theme="tokyo-night"] .attn[aria-pressed="true"] { box-shadow: 0 0 
 
 .feed { position: sticky; top: 74px; max-height: calc(100vh - 94px); overflow-y: auto; overscroll-behavior: contain; }
 .feed ol { list-style: none; margin: 0; padding: 0; }
-.feed li { display: grid; grid-template-columns: 10px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
-.feed li:first-child { border-top: 0; padding-top: 0; }
-.feed .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: var(--acc); }
-.feed .msg { color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.feed .meta { font: 500 11.5px var(--mono); color: var(--muted); }
-.feed .meta a:hover { color: var(--ink); }
+/* day headers stick while the feed scrolls */
+.feed .day { position: sticky; top: -20px; z-index: 1; display: flex; align-items: baseline; gap: 8px; margin: 0 -4px; padding: 14px 4px 8px; background: var(--panel);
+  font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+.feed .day:first-child { padding-top: 0; }
+.feed .day i { font-style: normal; font-weight: 500; letter-spacing: .02em; text-transform: none; color: var(--muted); }
+/* each commit sits on its project's rail */
+.feed .c { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: 11px; padding: 7px 0 9px; font-size: 13px; }
+.feed .c::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; width: 2px; border-radius: 2px; background: color-mix(in oklab, var(--acc) 30%, transparent); }
+.feed .day + .c::before { top: 9px; }
+.feed .c:has(+ .day)::before, .feed .c:last-child::before { bottom: 9px; }
+.feed .node { position: relative; display: grid; justify-items: center; padding-top: 1px; }
+.feed .node .glyph { width: 22px; height: 22px; border-radius: 6px; font-size: 11px; box-shadow: 0 0 0 3px var(--panel); }
+.feed .node b { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 3px var(--panel); }
+.feed .msg { color: var(--ink); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.feed .tag { margin-right: 6px; padding: 1px 6px; border-radius: 5px; font: 600 11px var(--mono); color: var(--acc); background: color-mix(in oklab, var(--acc) 14%, transparent); }
+.feed .pr { margin-left: 2px; padding: 0 5px; border-radius: 5px; font: 500 11px var(--mono); color: var(--ink2); border: 1px solid var(--line2); }
+.feed .meta { display: flex; align-items: baseline; gap: 8px; margin-top: 3px; font: 500 11.5px var(--mono); color: var(--muted); }
+.feed .meta a { color: var(--acc); }
+.feed .meta a:hover { text-decoration: underline; }
+.feed .meta .sha { opacity: .7; }
+.feed .meta time { margin-left: auto; white-space: nowrap; }
 
 /* ---------- project ---------- */
 .p-hero { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; margin-bottom: 24px; }
@@ -327,6 +342,9 @@ html.app[data-theme="tokyo-night"] .card:hover { transform: none; background: #0
   box-shadow: 0 0 14px 0 color-mix(in oklab, var(--acc) 80%, transparent), 0 0 44px -6px color-mix(in oklab, var(--acc) 55%, transparent), inset 0 0 22px -10px var(--acc); }
 html.app[data-theme="tokyo-night"] .sessions:focus-within { box-shadow: 0 0 14px 0 color-mix(in oklab, var(--acc) 75%, transparent), 0 0 48px -8px color-mix(in oklab, var(--acc) 50%, transparent), inset 0 0 22px -10px var(--acc); }
 html.app[data-theme="tokyo-night"] .term-slot { background: #000; }
+html.app[data-theme="tokyo-night"] .feed .day { background: #08080c; }
+html.app[data-theme="tokyo-night"] .feed .node b { box-shadow: 0 0 0 3px #08080c, 0 0 8px var(--acc); }
+html.app[data-theme="tokyo-night"] .feed .node .glyph { box-shadow: 0 0 0 3px #08080c; }
 html.app[data-theme="tokyo-night"] .feed { border: 2px solid #ff2bd6; background: #08080c; box-shadow: 0 0 10px -2px rgb(255 43 214 / .7), 0 0 32px -8px rgb(255 43 214 / .4); }
 html.app[data-theme="tokyo-night"] .hello h1 em { font-style: italic; color: #c9a3ff; text-shadow: 0 0 18px rgb(177 120 255 / .35); }
 html.app[data-theme="tokyo-night"] .avatar { background: conic-gradient(from 200deg, #00e5ff, #6a5cff, #b178ff, #00e5ff); box-shadow: 0 0 16px rgb(106 92 255 / .3); }

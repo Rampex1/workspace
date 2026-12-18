@@ -132,6 +132,29 @@ async function cached(path, onNew) {
 }
 const onHome = () => !location.hash.startsWith('#/p/');
 
+// Recent commits as a timeline: grouped by day, each on its project's rail with the project's logo,
+// a "Area:" prefix shown as a tag and "(#12)" as a PR pill.
+function feedHtml(feed, ps) {
+  const byName = Object.fromEntries(ps.map((p) => [p.name, p]));
+  const today = dayKey(new Date()), yesterday = dayKey(new Date(Date.now() - DAY));
+  const label = (k, d) => k === today ? 'Today' : k === yesterday ? 'Yesterday' : d.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' });
+  const msg = (m) => {
+    const t = /^([^:]{2,24}): (.+)$/.exec(m);
+    const body = esc(t ? t[2] : m).replace(/\(#(\d+)\)/g, '<span class="pr">#$1</span>');
+    return (t ? `<span class="tag">${esc(t[1])}</span>` : '') + body;
+  };
+  const days = [];
+  for (const c of feed) { const d = new Date(c.at), k = dayKey(d); if (days.at(-1)?.k !== k) days.push({ k, d, cs: [] }); days.at(-1).cs.push(c); }
+  return days.map(({ k, d, cs }) => `<li class="day"><span>${label(k, d)}</span><i>${cs.length} commit${cs.length === 1 ? '' : 's'}</i></li>`
+    + cs.map((c, i) => {
+      const same = cs[i - 1]?.p === c.p, p = byName[c.p];
+      const when = k === today ? new Date(c.at).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' }) : rel(c.at);
+      return `<li class="c${same ? ' same' : ''}" style="--h:${hue(c.p)}"><span class="node">${same ? '<b></b>' : p ? glyph(p) : '<b></b>'}</span><div>
+        <div class="msg">${msg(c.msg)}</div>
+        <div class="meta"><a href="#/p/${encodeURIComponent(c.p)}">${esc(pretty(c.p))}</a><span class="sha">${esc(c.sha)}</span><time datetime="${esc(c.at)}">${when}</time></div></div></li>`;
+    }).join('')).join('');
+}
+
 // ---------- home ----------
 let filter = 'projects', onlyAttention = false; // folder tab, plus a "needs attention" toggle within it
 const TABS = [['projects', 'Projects'], ['dev', 'Dev tools'], ['resources', 'Resources'], ['archive', 'Archive']];
@@ -219,8 +242,7 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
         }).join('') || `<div class="empty">Nothing here. Add folder names to workspace/groups.json.</div>`}</div>
       </section>
       <aside class="panel feed"><div class="ph"><h2>Recent commits</h2><span class="right">all projects</span></div>
-        <ol>${feed.map((c) => `<li style="--h:${hue(c.p)}"><span class="dot"></span><div><div class="msg">${esc(c.msg)}</div>
-          <div class="meta"><a href="#/p/${encodeURIComponent(c.p)}">${esc(pretty(c.p))}</a> · ${esc(c.sha)} · ${rel(c.at)}</div></div></li>`).join('')}</ol></aside>
+        <ol>${feedHtml(feed, ps)}</ol></aside>
     </div></div>`;
   // A tab click swaps only the projects column; the header, activity and feed stay as they are.
   const column = app.querySelector?.('.home-grid > section');
