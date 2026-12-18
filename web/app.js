@@ -94,6 +94,8 @@ const TABS = [['projects', 'Projects'], ['dev', 'Dev tools'], ['resources', 'Res
 const inTab = (p, t) => (t === 'attention' ? needsYou(p) : p.group === t);
 function badges(p) {
   const b = [];
+  const running = [...sessions.values()].filter((s) => s.project === p.name && !s.exited).length;
+  if (running) b.push(`<span class="pill ok">▶ ${running} session${running > 1 ? 's' : ''}</span>`);
   if (!p.git) b.push('<span class="pill">no git</span>');
   if (p.dirty) b.push(`<span class="pill warn" title="Uncommitted files">● ${p.dirty} uncommitted</span>`);
   if (p.ahead) b.push(`<span class="pill info" title="Commits not pushed">↑ ${p.ahead}</span>`);
@@ -239,6 +241,7 @@ async function project(name, reuse) {
       <div class="run-foot">${r.planner ? `<span class="pill">planned by ${esc(r.planner)}</span>` : ''}${r.tokens ? `<span class="pill">${(r.tokens / 1000).toFixed(0)}k tokens</span>` : ''}${r.tools.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div></div>`;
   };
 
+  const typing = !!document.activeElement?.closest?.('.term');
   app.innerHTML = `<div class="fade-in" style="--h:${h}">
     <header class="p-hero">${glyph(p)}
       <div><h1>${esc(pretty(p.name))}</h1><p>${esc(p.desc) || 'No README yet.'}</p>
@@ -249,11 +252,12 @@ async function project(name, reuse) {
           ${p.ci ? `<a class="pill ${p.ci.conclusion === 'success' ? 'ok' : p.ci.conclusion === 'failure' ? 'bad' : 'warn'}" href="${esc(p.ci.url)}" target="_blank" rel="noopener">CI ${esc(p.ci.conclusion || '')}</a>` : ''}
           ${owner ? `<button class="pill" type="button" data-copy="${esc(p.path)}" data-label="path">⧉ copy path</button>` : ''}
         </div>
-        ${owner ? `<div class="launch" role="group" aria-label="Open in Rex">
-          <span class="launch-label">Open in Rex</span>
-          ${[['claude', 'Claude', 40], ['codex', 'Codex', 250], ['orchestrate', 'Orchestrator', 165]].map(([t, l, hh]) =>
+        ${owner ? `<div class="launch" role="group" aria-label="${desk ? 'New session' : 'Open in Rex'}">
+          <span class="launch-label">${desk ? 'New session' : 'Open in Rex'}</span>
+          ${Object.entries(TOOL_NAMES).filter(([t]) => desk || t !== 'shell').map(([t, [l, hh]]) =>
             `<button type="button" data-launch="${t}" style="--th:${hh}"><i></i>${l}</button>`).join('')}
         </div>` : ''}</div></header>
+    ${desk ? '<section class="panel sessions" id="sessions" hidden></section>' : ''}
 
     ${p.git ? `<div class="tiles">
       <div class="stat"><b>${p.commits.toLocaleString()}</b><span>commits</span></div>
@@ -302,7 +306,76 @@ async function project(name, reuse) {
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { docTab[name] = b.dataset.tab; project(name, true); }));
   app.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); project(name, true); }));
   app.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy, b.dataset.label)));
-  app.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => launch(p.name, b)));
+  app.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => (desk ? newSession(p.name, b.dataset.launch) : launch(p.name, b))));
+  if (desk) mountSessions(p.name, typing);
+}
+
+// ---------- sessions (desktop app only) ----------
+// Terminals run in the app's main process (desktop/main.js); each one here is an xterm view of it. A view's element is
+// moved into every fresh render of the project page, so refreshes don't touch the session.
+const desk = window.desktop;
+const TOOL_NAMES = { claude: ['Claude', 40], codex: ['Codex', 250], orchestrate: ['Orchestrator', 165], shell: ['Shell', 300] };
+const sessions = new Map(); // id → { id, project, tool, exited, pending, term, fit, el }
+const activeSession = {}; // project → id
+const load = (url) => new Promise((ok, fail) => {
+  const css = url.endsWith('.css'), el = document.createElement(css ? 'link' : 'script');
+  Object.assign(el, css ? { rel: 'stylesheet', href: url } : { src: url }, { onload: ok, onerror: fail });
+  document.head.append(el);
+});
+// ponytail: xterm from the CDN like marked; vendor it if the app must work offline.
+const xterm = desk && Promise.all(['https://cdn.jsdelivr.net/npm/@xterm/xterm@5/css/xterm.min.css', 'https://cdn.jsdelivr.net/npm/@xterm/xterm@5/lib/xterm.min.js',
+  'https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0/lib/addon-fit.min.js'].map(load));
+if (desk) {
+  desk.onData((id, d) => { const s = sessions.get(id); if (s) s.term ? s.term.write(d) : (s.pending += d); });
+  desk.onExit((id) => { const s = sessions.get(id); if (!s) return; s.exited = true; s.term?.write('\r\n\x1b[2m[session ended]\x1b[0m\r\n'); refreshSessions(); });
+  // ponytail: output between list() and its reply is dropped after a reload; tag chunks with offsets if it shows.
+  desk.list().then((list) => list.forEach((s) => sessions.set(s.id, { ...s, pending: s.buf })));
+}
+const refreshSessions = () => { const m = location.hash.match(/^#\/p\/(.+)$/); if (m) mountSessions(decodeURIComponent(m[1])); };
+
+async function newSession(project, tool) {
+  try {
+    const s = await desk.spawn(project, tool);
+    sessions.set(s.id, { ...s, pending: '' });
+    activeSession[project] = s.id;
+    mountSessions(project, true);
+  } catch (e) { toast(`Couldn't start it: ${e.message}`); }
+}
+
+async function mountSessions(project, focus) {
+  const box = document.getElementById('sessions');
+  if (!box) return;
+  const list = [...sessions.values()].filter((s) => s.project === project);
+  box.hidden = !list.length;
+  if (!list.length) return;
+  let cur = sessions.get(activeSession[project]);
+  if (!cur || cur.project !== project) cur = list[list.length - 1], activeSession[project] = cur.id;
+  const n = {};
+  box.innerHTML = `<div class="ph"><h2>Sessions</h2><div class="stabs" role="tablist">${list.map((s) => {
+    const [label, hh] = TOOL_NAMES[s.tool]; n[s.tool] = (n[s.tool] || 0) + 1;
+    return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}"><i></i>${label}${n[s.tool] > 1 ? ' ' + n[s.tool] : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
+  }).join('')}</div></div><div class="term-slot"></div>`;
+  box.querySelectorAll('[data-sid]').forEach((b) => b.addEventListener('click', () => { activeSession[project] = +b.dataset.sid; mountSessions(project, true); }));
+  box.querySelectorAll('[data-kill]').forEach((b) => b.addEventListener('click', () => {
+    const s = sessions.get(+b.dataset.kill); desk.kill(s.id); s.term?.dispose(); sessions.delete(s.id); mountSessions(project);
+  }));
+  await xterm;
+  const slot = box.querySelector('.term-slot');
+  if (!slot) return; // re-rendered meanwhile
+  if (!cur.term) {
+    cur.el = document.createElement('div'); cur.el.className = 'term';
+    cur.term = new Terminal({ fontFamily: 'JetBrains Mono, Menlo, monospace', fontSize: 13, cursorBlink: true, scrollback: 5000,
+      theme: { background: '#0b0d11', foreground: '#eceef2', cursor: '#7ce0b5', selectionBackground: '#2a313d' } });
+    cur.fit = new FitAddon.FitAddon(); cur.term.loadAddon(cur.fit);
+    const id = cur.id;
+    cur.term.onData((d) => desk.write(id, d));
+    cur.term.onResize(({ cols, rows }) => desk.resize(id, cols, rows));
+    slot.append(cur.el); cur.term.open(cur.el);
+    cur.term.write(cur.pending); cur.pending = '';
+  } else slot.append(cur.el);
+  const fit = () => { if (cur.el.isConnected) cur.fit.fit(); };
+  fit(); new ResizeObserver(fit).observe(slot);
+  if (focus) cur.term.focus();
 }
 
 async function launch(name, btn) {

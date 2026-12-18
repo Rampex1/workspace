@@ -210,3 +210,18 @@ button.pill:hover { border-color: var(--line2); color: var(--ink); }
   main { padding: 24px 16px 60px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* sessions (desktop app) */
+.sessions { margin-bottom: 24px; padding: 14px 16px 16px; }
+.sessions .ph { margin-bottom: 10px; align-items: center; }
+.stabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.stab { display: inline-flex; align-items: center; border: 1px solid var(--line2); border-radius: 9px; background: var(--panel2); }
+.stab.on { border-color: oklch(0.78 0.14 var(--th) / .6); background: oklch(0.78 0.14 var(--th) / .08); }
+.stab.done { opacity: .55; }
+.stab button { display: inline-flex; align-items: center; gap: 8px; padding: 5px 4px 5px 11px; border: 0; background: none; color: var(--ink2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.stab.on button { color: var(--ink); }
+.stab i { width: 7px; height: 7px; border-radius: 50%; background: oklch(0.78 0.14 var(--th)); }
+.stab .x { padding: 5px 10px 5px 6px; color: var(--muted); font-weight: 400; }
+.stab .x:hover { color: var(--ink); }
+.term-slot { height: min(62vh, 640px); border-radius: 10px; background: #0b0d11; padding: 8px 0 0 10px; overflow: hidden; }
+.term { height: 100%; }

@@ -1,0 +1,62 @@
+// Workspace desktop: the dashboard (serve.py) in a window, with terminal sessions run in-app through node-pty.
+// Sessions live in this process, so they survive page refreshes; they end when the app quits.
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const pty = require('node-pty');
+
+const HERE = path.resolve(__dirname, '..'); // workspace/
+const ROOT = path.dirname(HERE); // every project folder
+const URL = 'http://localhost:4747/';
+const SHELL = process.env.SHELL || '/bin/zsh';
+const TOOLS = { claude: 'claude', codex: 'codex', orchestrate: 'orchestrate', shell: '' }; // tool → command typed into a login shell
+const MAX_BUF = 200_000; // scrollback kept per session, replayed after a page reload
+
+let win, server;
+const sessions = new Map(); // id → { id, project, tool, proc, buf, exited }
+let nextId = 1;
+
+const up = () => fetch(URL + 'app.js', { method: 'HEAD' }).then((r) => r.ok, () => false);
+async function startServer() {
+  if (await up()) return; // already running (e.g. from a terminal)
+  // A login shell, so a Finder launch still finds python3, git, gh and rex on PATH.
+  server = spawn(SHELL, ['-lc', 'exec python3 serve.py'], { cwd: HERE, stdio: 'inherit' });
+  for (let i = 0; i < 100 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
+}
+
+const send = (...a) => { if (win && !win.isDestroyed()) win.webContents.send(...a); };
+// Only the dashboard page may drive sessions.
+const ours = (e) => e.senderFrame?.url.startsWith(URL);
+
+ipcMain.handle('pty:spawn', (e, project, tool) => {
+  const cwd = path.join(ROOT, String(project));
+  if (!ours(e) || !(tool in TOOLS) || path.dirname(cwd) !== ROOT || project.startsWith('.') || !fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory())
+    throw new Error('bad session request');
+  const proc = pty.spawn(SHELL, ['-l'], { name: 'xterm-256color', cwd, cols: 100, rows: 30, env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' } });
+  const s = { id: nextId++, project, tool, proc, buf: '', exited: false };
+  proc.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); send('pty:data', s.id, d); });
+  proc.onExit(() => { s.exited = true; send('pty:exit', s.id); });
+  if (TOOLS[tool]) proc.write(TOOLS[tool] + '\r'); // typed into the shell, so the session outlives the tool
+  sessions.set(s.id, s);
+  return { id: s.id, project, tool, exited: false };
+});
+ipcMain.handle('pty:list', (e) => (ours(e) ? [...sessions.values()].map(({ proc, ...s }) => s) : []));
+ipcMain.on('pty:write', (e, id, data) => { if (ours(e)) sessions.get(id)?.proc.write(data); });
+ipcMain.on('pty:resize', (e, id, cols, rows) => { const s = sessions.get(id); if (ours(e) && s && !s.exited && cols > 0 && rows > 0) s.proc.resize(cols, rows); });
+ipcMain.on('pty:kill', (e, id) => { const s = sessions.get(id); if (!ours(e) || !s) return; if (!s.exited) s.proc.kill(); sessions.delete(id); });
+
+app.whenReady().then(async () => {
+  await startServer();
+  win = new BrowserWindow({
+    width: 1440, height: 920, backgroundColor: '#0b0d11', title: 'Workspace',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+  });
+  // Links (GitHub, PRs, CI) open in the browser; the window stays on the dashboard.
+  const external = (url) => { if (/^https?:/.test(url)) shell.openExternal(url); };
+  win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(URL)) { e.preventDefault(); external(url); } });
+  win.loadURL(URL);
+});
+app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => { for (const s of sessions.values()) if (!s.exited) s.proc.kill(); server?.kill(); });
