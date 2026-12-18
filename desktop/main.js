@@ -1,6 +1,6 @@
 // Workspace desktop: the dashboard (serve.py) in a window, with terminal sessions run in-app through node-pty.
 // Sessions live in this process, so they survive page refreshes; they end when the app quits.
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -49,13 +49,17 @@ ipcMain.on('pty:kill', (e, id) => { const s = sessions.get(id); if (!ours(e) || 
 app.whenReady().then(async () => {
   await startServer();
   win = new BrowserWindow({
-    width: 1440, height: 920, backgroundColor: '#0b0d11', title: 'Workspace',
+    width: 1440, height: 920, title: 'Workspace',
+    // Rex/Ghostty feel: inset traffic lights over the page's own header, translucent blurred window.
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 19 }, vibrancy: 'under-window', visualEffectState: 'active', backgroundColor: '#00000000',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   // Links (GitHub, PRs, CI) open in the browser; the window stays on the dashboard.
   const external = (url) => { if (/^https?:/.test(url)) shell.openExternal(url); };
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(URL)) { e.preventDefault(); external(url); } });
+  // The standard menus minus Close Window, so ⌘W closes a session (as in Rex) instead of the app.
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] }]));
   win.loadURL(URL);
 });
 app.on('window-all-closed', () => app.quit());

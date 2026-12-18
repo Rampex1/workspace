@@ -225,3 +225,17 @@ button.pill:hover { border-color: var(--line2); color: var(--ink); }
 .stab .x:hover { color: var(--ink); }
 .term-slot { height: min(62vh, 640px); border-radius: 10px; background: #0b0d11; padding: 8px 0 0 10px; overflow: hidden; }
 .term { height: 100%; }
+
+/* desktop app: your Rex look (Catppuccin Mocha, system UI font, translucent window) */
+html.desktop {
+  --bg: rgb(30 30 46 / .9); --panel: rgb(24 24 37 / .72); --panel2: #313244; --line: #313244; --line2: #45475a;
+  --ink: #cdd6f4; --ink2: #bac2de; --muted: #9399b2;
+  --ok: #a6e3a1; --warn: #f9e2af; --bad: #f38ba8; --info: #89b4fa;
+  --sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; --display: var(--sans);
+  --mono: "JetBrainsMono Nerd Font Mono", "JetBrains Mono", Menlo, monospace;
+  background: transparent;
+}
+html.desktop body { background: var(--bg); }
+html.desktop .bar { padding-left: 92px; -webkit-app-region: drag; background: rgb(24 24 37 / .92); }
+html.desktop .bar a, html.desktop .bar button { -webkit-app-region: no-drag; }
+html.desktop .term-slot { background: rgb(30 30 46 / .55); padding: 12px 0 4px 14px; }

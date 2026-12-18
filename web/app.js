@@ -314,6 +314,7 @@ async function project(name, reuse) {
 // Terminals run in the app's main process (desktop/main.js); each one here is an xterm view of it. A view's element is
 // moved into every fresh render of the project page, so refreshes don't touch the session.
 const desk = window.desktop;
+if (desk) document.documentElement.classList.add('desktop'); // Rex look: style.css, html.desktop
 const TOOL_NAMES = { claude: ['Claude', 40], codex: ['Codex', 250], orchestrate: ['Orchestrator', 165], shell: ['Shell', 300] };
 const sessions = new Map(); // id → { id, project, tool, exited, pending, term, fit, el }
 const activeSession = {}; // project → id
@@ -331,6 +332,45 @@ if (desk) {
   // ponytail: output between list() and its reply is dropped after a reload; tag chunks with offsets if it shows.
   desk.list().then((list) => list.forEach((s) => sessions.set(s.id, { ...s, pending: s.buf })));
 }
+// Your Rex terminal settings: Catppuccin Mocha, JetBrainsMono Nerd Font Mono 18, steady block cursor.
+const REX_TERM = { fontFamily: '"JetBrainsMono Nerd Font Mono", "JetBrains Mono", Menlo, monospace', fontSize: 18, cursorStyle: 'block', cursorBlink: false,
+  theme: { background: 'rgba(0,0,0,0)', foreground: '#cdd6f4', cursor: '#f5e0dc', cursorAccent: '#1e1e2e', selectionBackground: '#585b70', selectionForeground: '#cdd6f4',
+    black: '#45475a', red: '#f38ba8', green: '#a6e3a1', yellow: '#f9e2af', blue: '#89b4fa', magenta: '#f5c2e7', cyan: '#94e2d5', white: '#bac2de',
+    brightBlack: '#585b70', brightRed: '#f38ba8', brightGreen: '#a6e3a1', brightYellow: '#f9e2af', brightBlue: '#89b4fa', brightMagenta: '#f5c2e7', brightCyan: '#94e2d5', brightWhite: '#a6adc8' } };
+
+// Your Rex keys for sessions: ⌘T new, ⌘W close, ⌘1–9 go to; Ctrl-S prefix: c new, h/l previous/next, 1–9, x or & close,
+// Ctrl-S again sends Ctrl-S. ⌘T and Ctrl-S c start Claude, the session this app is for.
+let prefix = false;
+function sessionKey(e) {
+  const m = location.hash.match(/^#\/p\/(.+)$/);
+  if (!m) return false;
+  const project = decodeURIComponent(m[1]), list = [...sessions.values()].filter((s) => s.project === project);
+  const i = list.findIndex((s) => s.id === activeSession[project]);
+  const go = (s) => { if (s) { activeSession[project] = s.id; mountSessions(project, true); } };
+  const close = () => { const s = list[i]; if (s) { desk.kill(s.id); s.term?.dispose(); sessions.delete(s.id); mountSessions(project, true); } };
+  if (prefix) {
+    prefix = false;
+    if (e.ctrlKey && e.key === 's') { if (list[i]) desk.write(list[i].id, '\x13'); }
+    else if (e.key === 'c') newSession(project, 'claude');
+    else if (e.key === 'h') go(list[(i - 1 + list.length) % list.length]);
+    else if (e.key === 'l') go(list[(i + 1) % list.length]);
+    else if (/^[1-9]$/.test(e.key)) go(list[+e.key - 1]);
+    else if (e.key === 'x' || e.key === '&') close();
+    else return false;
+    return true;
+  }
+  if (e.ctrlKey && !e.metaKey && e.key === 's') return (prefix = true);
+  if (!e.metaKey || e.ctrlKey || e.altKey) return false;
+  if (e.key === 't') newSession(project, 'claude');
+  else if (e.key === 'w') close();
+  else if (/^[1-9]$/.test(e.key)) go(list[+e.key - 1]);
+  else return false;
+  return true;
+}
+// xterm asks before it handles a key: false means "not yours".
+const rexKeys = (e) => !(e.type === 'keydown' && !['Shift', 'Control', 'Meta', 'Alt'].includes(e.key) && sessionKey(e) && (e.preventDefault(), true));
+if (desk) addEventListener('keydown', (e) => { if (!e.target.closest?.('.term') && !['Shift', 'Control', 'Meta', 'Alt'].includes(e.key) && sessionKey(e)) e.preventDefault(); });
+
 const refreshSessions = () => { const m = location.hash.match(/^#\/p\/(.+)$/); if (m) mountSessions(decodeURIComponent(m[1])); };
 
 async function newSession(project, tool) {
@@ -364,8 +404,8 @@ async function mountSessions(project, focus) {
   if (!slot) return; // re-rendered meanwhile
   if (!cur.term) {
     cur.el = document.createElement('div'); cur.el.className = 'term';
-    cur.term = new Terminal({ fontFamily: 'JetBrains Mono, Menlo, monospace', fontSize: 13, cursorBlink: true, scrollback: 5000,
-      theme: { background: '#0b0d11', foreground: '#eceef2', cursor: '#7ce0b5', selectionBackground: '#2a313d' } });
+    cur.term = new Terminal({ ...REX_TERM, scrollback: 5000, allowTransparency: true });
+    cur.term.attachCustomKeyEventHandler(rexKeys);
     cur.fit = new FitAddon.FitAddon(); cur.term.loadAddon(cur.fit);
     const id = cur.id;
     cur.term.onData((d) => desk.write(id, d));
