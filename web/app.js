@@ -527,6 +527,7 @@ function addressed(text, list, project) { // → { to: the tabs named (longest n
   if (here_.length) to = here_;
   return { to, what: k ? text.slice(said[k - 1].end).replace(/^[\s\p{P}]+/u, '').trim() : '' };
 }
+const VOICE_CALL = { claude: '/voice call', codex: '/voice' }; // the mic button types this into the tab: each agent's own voice call
 const VOICE = false; // parked: the mic button is hidden and nothing listens; true brings it all back (code below and in desktop/main.js)
 let listening = false;
 function listen(on) {
@@ -695,9 +696,14 @@ async function mountSessions(project, focus) {
   box.innerHTML = `<div class="ph"><h2>${fullSessions ? switcher : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
     const hh = TOOL_NAMES[s.tool][1];
     return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}" title="Double-click to rename"><i></i>${esc(s.name)}${s.bell ? icon('bell') : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
-  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${VOICE && desk.listen ? `<button type="button" class="mic-btn" aria-pressed="${listening}" title="${listening ? 'Listening: start with a tab\'s name (&quot;Claude 2, run the tests&quot;). Click to stop' : 'Listen: say a tab\'s name, then what it should do'}">${icon('mic')}</button>` : ''}${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z, ⌘⇧F, or Esc outside the terminal)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
+  }).join('')}<button type="button" class="stab-add" title="New shell here" aria-label="New shell">+</button></div>${cur && !cur.exited && VOICE_CALL[cur.tool] ? `<button type="button" class="mic-btn call-btn" title="Start a voice call with ${esc(cur.name)} (types ${VOICE_CALL[cur.tool]})" aria-label="Start a voice call">${icon('mic')}</button>` : ''}${VOICE && desk.listen ? `<button type="button" class="mic-btn listen-btn" aria-pressed="${listening}" title="${listening ? 'Listening: start with a tab\'s name (&quot;Claude 2, run the tests&quot;). Click to stop' : 'Listen: say a tab\'s name, then what it should do'}">${icon('mic')}</button>` : ''}${cur?.tool === 'claude' && !cur.exited ? `<button type="button" class="bell-btn" aria-pressed="${!!cur.bell}" title="${cur.bell ? 'Phone notifications on for this session: click to turn off' : 'Notify my phone when this session finishes'}">${icon('bell')}</button>` : ''}<button type="button" class="full-btn" title="${fullSessions ? 'Exit full screen (Ctrl-S z, ⌘⇧F, or Esc outside the terminal)' : 'Full screen (Ctrl-S z)'}" aria-pressed="${fullSessions}">${icon(fullSessions ? 'shrink' : 'expand')}</button></div><div class="term-slot"></div>`;
   box.querySelector('.full-btn').addEventListener('click', () => toggleFull());
-  box.querySelector('.mic-btn')?.addEventListener('click', () => listen(!listening));
+  box.querySelector('.listen-btn')?.addEventListener('click', () => listen(!listening));
+  box.querySelector('.call-btn')?.addEventListener('click', () => { // as if you'd typed the agent's voice command
+    const s = cur; desk.write(s.id, VOICE_CALL[s.tool]);
+    setTimeout(() => desk.write(s.id, '\r'), 300); // apart, so it's taken as Enter, not part of a paste
+    s.term?.focus(); toast(`Starting a voice call with ${s.name}…`);
+  });
   box.querySelector('.stab-add').addEventListener('click', () => newSession(project, 'shell'));
   box.querySelector('.bell-btn')?.addEventListener('click', async () => { // phone notifications for this session (the Telegram Stop hook)
     const s = cur, on = !s.bell, r = await desk.bell(s.id, on, `${pretty(project)} · ${s.name}`).catch(() => null);
