@@ -696,9 +696,11 @@ async function mountSessions(project, focus) {
   box.classList.toggle('full', fullSessions);
   if (!fullSessions) document.documentElement.classList.remove('sess-full');
   const all = cache.get('api/projects')?.projects || [], with_ = (n) => liveSessions().filter((s) => s.project === n).length;
-  // Full screen: the project's name is a switcher, as in Rex; projects with sessions first.
-  const switcher = `<label class="proj-switch">${glyph(all.find((x) => x.name === project) || { name: project })}<select aria-label="Switch project">${
-    [...all].sort((a, b) => (with_(b.name) > 0) - (with_(a.name) > 0)).map((x) => `<option value="${esc(x.name)}"${x.name === project ? ' selected' : ''}>${esc(pretty(x.name))}${with_(x.name) && x.name !== project ? ` · ${with_(x.name)} running` : ''}</option>`).join('')}</select></label>`;
+  // Full screen: the project's name opens a menu of the projects with open sessions, to jump between them.
+  const g = (n) => glyph(all.find((x) => x.name === n) || { name: n });
+  const open = [project, ...new Set(liveSessions().map((s) => s.project).filter((n) => n !== project))];
+  const switcher = `<button type="button" class="proj-switch" popovertarget="proj-menu" title="Switch to another project with open sessions">${g(project)}${esc(pretty(project))}</button>`
+    + `<div id="proj-menu" class="proj-menu" popover>${open.map((n) => `<button type="button" data-proj="${esc(n)}" aria-current="${n === project}">${g(n)}<b>${esc(pretty(n))}</b><span>${with_(n)} open</span></button>`).join('')}</div>`;
   box.innerHTML = `<div class="ph"><h2>${fullSessions ? switcher : 'Sessions'}</h2><div class="stabs" role="tablist">${list.map((s) => {
     const hh = TOOL_NAMES[s.tool][1];
     return `<span class="stab ${s === cur ? 'on' : ''} ${s.exited ? 'done' : ''}" data-id="${s.id}" data-state="${s.exited ? '' : s.state || ''}" style="--th:${hh}"><button type="button" role="tab" data-sid="${s.id}" title="Double-click to rename"><i></i>${esc(s.name)}${s.bell ? icon('bell') : ''}</button><button type="button" class="x" data-kill="${s.id}" title="Close session" aria-label="Close session">×</button></span>`;
@@ -719,7 +721,9 @@ async function mountSessions(project, focus) {
     s.bell = r.bell; toast(on ? `Your phone will hear when ${pretty(project)} · ${s.name} finishes.` : 'Phone notifications off for this session.');
     mountSessions(project, true);
   });
-  box.querySelector('.proj-switch select')?.addEventListener('change', (e) => { mountSessions(e.target.value, true); location.hash = '#/p/' + encodeURIComponent(e.target.value); }); // its sessions now, the page when it loads
+  box.querySelectorAll('[data-proj]').forEach((b) => b.addEventListener('click', () => { // its sessions now, the page when it loads
+    const n = b.dataset.proj; box.querySelector('.proj-menu').hidePopover(); mountSessions(n, true); location.hash = '#/p/' + encodeURIComponent(n);
+  }));
   if (!cur) {
     box.querySelector('.term-slot').innerHTML = `<div class="sess-empty"><p>No sessions in ${esc(pretty(project))} yet.</p><div class="launch">${Object.entries(TOOL_NAMES).map(([t, [l, hh]]) =>
       `<button type="button" data-start="${t}" style="--th:${hh}"><i></i>${l}</button>`).join('')}</div></div>`;
