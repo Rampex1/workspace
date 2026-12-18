@@ -277,7 +277,6 @@ async function home(refetch = true, partial = false) { // tab clicks: data in ha
             ${p.git ? `<div class="spark" title="${sumDays(p.days, 30)} commits in the last 30 days">${spark(p.days, 'var(--h)')}</div>` : ''}
             ${p.recent?.[0] ? `<div class="last">${esc(p.recent[0].msg)}</div>` : ''}
             <div class="badges">${badges(p)}</div>
-            ${langBar(p.langs)}
           </a>`;
         }).join('') || `<div class="empty">Nothing here. Add folder names to workspace/groups.json.</div>`}</div>
       </section>
