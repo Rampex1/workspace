@@ -171,6 +171,19 @@ def runs(p, limit):
     return out
 
 
+CODE = re.compile(r"\.(py|js|mjs|cjs|ts|tsx|jsx|gd|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|rb|php|lua|sh|zsh|sql|css|scss|vue|svelte)$")
+SKIP = re.compile(r"(^|/)(docs|research|vendor|node_modules|dist|build)/|\.min\.|lock")
+
+
+def lines_written(p):
+    """Lines of code you added in the last year: your commits on any branch, code files only
+    (no HTML mockups, docs, research, vendored or generated files). ponytail: matches author by git user.name."""
+    me = git(HERE, "config", "user.name").strip()
+    out = git(p, "log", "--all", "--no-merges", "--since=1.year", f"--author={me}", "--numstat", "--format=") if me else ""
+    return sum(int(a) for a, _, f in (l.split("\t", 2) for l in out.splitlines() if l.count("\t") >= 2)
+               if a.isdigit() and CODE.search(f) and not SKIP.search(f))
+
+
 def summary(p):
     s = {"name": p.name, "path": str(p), "desc": describe(p), "git": (p / ".git").exists(), "logo": logo(p)}
     if not s["git"]:
@@ -191,6 +204,7 @@ def summary(p):
         dirty=max(0, len(status) - 1), ahead=int(ahead.group(1)) if ahead else 0, behind=int(behind.group(1)) if behind else 0,
         upstream="..." in head,
         langs=languages(p),
+        written=lines_written(p),
         runs=runs(p, 1),
         has_status=any((p / f).exists() for f in ("docs/STATUS.md", "STATUS.md")),
     )

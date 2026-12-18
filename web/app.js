@@ -35,6 +35,7 @@ const ICONS = {
   dev: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   resources: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   attention: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
 };
 // The header: display name and socials (resume-style). Shown on the public site too.
@@ -151,7 +152,7 @@ async function home() {
   const week = sumDays(all, 7), year = Object.values(all).reduce((a, b) => a + b, 0);
   let streak = 0; for (let i = all[dayKey(new Date())] ? 0 : 1; all[dayKey(new Date(Date.now() - i * DAY))]; i++) streak++;
   const current = ps.filter((p) => p.group !== 'archive');
-  const dirty = current.reduce((a, p) => a + (p.dirty || 0), 0), prs = current.reduce((a, p) => a + (p.prs || 0), 0);
+  const written = current.reduce((a, p) => a + (p.written || 0), 0), prs = current.reduce((a, p) => a + (p.prs || 0), 0);
   const hr = new Date().getHours(), first = ME;
   const owners = {}; ps.forEach((p) => { const o = p.repo?.split('/')[0]; if (o) owners[o] = (owners[o] || 0) + 1; });
   const handle = Object.entries(owners).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -173,7 +174,7 @@ async function home() {
       <div class="stats">
         <div class="stat">${icon('branch')}<b>${week}</b><span>commits · 7d</span></div>
         <div class="stat">${icon('flame')}<b>${streak}</b><span>day streak</span></div>
-        <div class="stat ${dirty ? 'warn' : ''}">${icon('layers')}<b>${dirty}</b><span>uncommitted</span></div>
+        <div class="stat" title="${written.toLocaleString()} lines of code you added in the last year (code files only, no docs or generated files)">${icon('code')}<b>${written.toLocaleString('en', { notation: 'compact' })}</b><span>lines · 1y</span></div>
         <div class="stat">${icon('pr')}<b>${prs}</b><span>open PRs</span></div>
       </div>
     </section>
