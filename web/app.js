@@ -22,15 +22,18 @@ const ACRONYMS = { ai: 'AI', yt: 'YT', modelspec: 'ModelSpec', api: 'API', ui: '
 const pretty = (n) => n.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-_\s]+/).filter(Boolean)
   .map((w) => ACRONYMS[w.toLowerCase()] || w[0].toUpperCase() + w.slice(1)).join(' ');
 const glyph = (p) => p.logo ? `<img class="glyph" src="${esc(base + p.logo)}" alt="">` : `<span class="glyph">${esc(p.name[0].toUpperCase())}</span>`;
-// A project's colour: a point on one cyan → blue → violet → magenta gradient (the theme's neon), so any two side by
-// side go together; the whole wheel gave yellow next to lime next to pink. Projects are spread evenly along it by
-// their place in the alphabet (golden-ratio steps, so names next to each other still differ); a name not in the
-// list yet falls back to a hash. ponytail: adding a project can shift others' colours a little.
+// A project's colour: a point on one teal → blue → violet → pink gradient (the theme's neon), so any two side by side
+// go together; the whole wheel gave yellow next to lime next to pink. Each folder tab spreads its projects evenly
+// along the whole gradient (by alphabet), so six projects still get six colours you can tell apart; a name not in the
+// list yet falls back to a hash. ponytail: adding a project to a tab shifts the others there a little.
+const HUE_FROM = 175, HUE_SPAN = 170;
 const hue = (name) => {
-  const names = (cache.get('api/projects')?.projects || []).map((p) => p.name).sort((a, b) => a.localeCompare(b));
-  let i = names.indexOf(name);
-  if (i < 0) { i = 2166136261; for (const c of name) i = Math.imul(i ^ c.charCodeAt(0), 16777619); i >>>= 0; }
-  return Math.round(195 + 140 * ((i * 0.618034) % 1));
+  const all = cache.get('api/projects')?.projects || [], group = all.find((p) => p.name === name)?.group;
+  const names = all.filter((p) => p.group === group).map((p) => p.name).sort((a, b) => a.localeCompare(b));
+  const i = names.indexOf(name);
+  if (i >= 0) return Math.round(HUE_FROM + (names.length > 1 ? HUE_SPAN * i / (names.length - 1) : HUE_SPAN / 2));
+  let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return HUE_FROM + (h >>> 0) % HUE_SPAN;
 };
 const acc = (h, a = 1) => `oklch(var(--acc-l) var(--acc-c) ${h} / ${a})`; // h: a hue, or 'var(--heat-h)'
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
