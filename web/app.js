@@ -346,7 +346,8 @@ async function project(name, reuse) {
 // Terminals run in the app's main process (desktop/main.js); each one here is an xterm view of it. A view's element is
 // moved into every fresh render of the project page, so refreshes don't touch the session.
 const desk = window.desktop;
-if (desk) document.documentElement.classList.add('desktop'); // Rex look: style.css, html.desktop
+document.documentElement.classList.add('app'); // the app's look (style.css html.app), on the public site too
+if (desk) document.documentElement.classList.add('desktop'); // window chrome only: html.desktop
 const TOOL_NAMES = { claude: ['Claude', 40], codex: ['Codex', 250], orchestrate: ['Orchestrator', 165], shell: ['Shell', 300] };
 const sessions = new Map(); // id → { id, project, tool, exited, pending, term, fit, el }
 const activeSession = {}; // project → id
@@ -376,14 +377,14 @@ const termTheme = (name) => {
   const [, foreground, cursor, cursorAccent, selectionBackground, ansi] = THEMES[name] || THEMES.catppuccin;
   return { background: 'rgba(0,0,0,0)', foreground, cursor, cursorAccent, selectionBackground, selectionForeground: foreground, ...Object.fromEntries(ansi.split(' ').map((c, i) => [ANSI[i], c])) };
 };
-let theme = (desk && localStorage.getItem('workspace-theme')) || 'tokyo-night';
+let theme = localStorage.getItem('workspace-theme') || 'tokyo-night';
 function setTheme(name) {
   theme = THEMES[name] ? name : 'tokyo-night';
   document.documentElement.dataset.theme = theme;
   localStorage.setItem('workspace-theme', theme);
   for (const s of sessions.values()) if (s.term) s.term.options.theme = termTheme(theme);
 }
-if (desk) setTheme(theme); // switch in the quick switcher (⌘K, type "theme")
+setTheme(theme); // switch in the quick switcher (⌘K, type "theme"; desktop app)
 // Your Rex terminal settings: JetBrainsMono Nerd Font Mono 18, steady block cursor; colours from the theme.
 const REX_TERM = { fontFamily: '"JetBrainsMono Nerd Font Mono", "JetBrains Mono", Menlo, monospace', fontSize: 18, cursorStyle: 'block', cursorBlink: false };
 

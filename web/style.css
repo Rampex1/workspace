@@ -95,7 +95,7 @@ img.glyph { object-fit: cover; background: var(--panel2); box-shadow: 0 0 0 1px 
 .socials a:hover { color: var(--info); }
 .socials .ic { width: 15px; height: 15px; color: var(--muted); transition: color .15s, filter .15s; }
 .socials a:hover .ic { color: var(--info); }
-html.desktop[data-theme="tokyo-night"] .socials a:hover .ic { filter: drop-shadow(0 0 5px var(--info)); }
+html.app[data-theme="tokyo-night"] .socials a:hover .ic { filter: drop-shadow(0 0 5px var(--info)); }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(118px, 1fr)); gap: 10px; }
 .stat { padding: 14px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .stat b { display: block; font: 700 28px/1.1 var(--display); letter-spacing: -.02em; }
@@ -112,7 +112,7 @@ html.desktop[data-theme="tokyo-night"] .socials a:hover .ic { filter: drop-shado
 .attn .ic { width: 13px; height: 13px; }
 .attn[aria-pressed="true"] { background: color-mix(in oklab, var(--warn) 16%, transparent); border-color: var(--warn); }
 .attn-dot { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--warn); vertical-align: middle; }
-html.desktop[data-theme="tokyo-night"] .attn[aria-pressed="true"] { box-shadow: 0 0 12px -3px var(--warn); }
+html.app[data-theme="tokyo-night"] .attn[aria-pressed="true"] { box-shadow: 0 0 12px -3px var(--warn); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
   transition: border-color .2s, transform .2s, background .2s; overflow: hidden; }
@@ -248,7 +248,7 @@ button.pill:hover { border-color: var(--line2); color: var(--ink); }
 .term { height: 100%; }
 
 /* desktop app: your Rex look (Catppuccin Mocha, system UI font, translucent window) */
-html.desktop {
+html.app {
   --bg: rgb(30 30 46 / .9); --panel: rgb(24 24 37 / .72); --panel2: #313244; --line: #313244; --line2: #45475a;
   --ink: #cdd6f4; --ink2: #bac2de; --muted: #9399b2;
   --ok: #a6e3a1; --warn: #f9e2af; --bad: #f38ba8; --info: #89b4fa;
@@ -256,10 +256,10 @@ html.desktop {
   --mono: "JetBrainsMono Nerd Font Mono", "JetBrains Mono", Menlo, monospace;
   background: transparent;
 }
-html.desktop body { background: var(--bg); }
+html.app body { background: var(--bg); }
 html.desktop .bar { padding-left: 92px; -webkit-app-region: drag; background: rgb(24 24 37 / .92); }
 html.desktop .bar a, html.desktop .bar button { -webkit-app-region: no-drag; }
-html.desktop .term-slot { background: rgb(30 30 46 / .55); padding: 12px 0 4px 14px; }
+html.app .term-slot { background: rgb(30 30 46 / .55); padding: 12px 0 4px 14px; }
 
 /* quick switcher (⌘K / ⌘P) */
 .palette { width: min(560px, calc(100vw - 48px)); margin: 14vh auto auto; padding: 0; border: 1px solid var(--line2); border-radius: 14px;
@@ -277,31 +277,31 @@ html.desktop .term-slot { background: rgb(30 30 46 / .55); padding: 12px 0 4px 1
 .palette .hint { display: flex; gap: 14px; padding: 9px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 
 /* themes (desktop app; switch in ⌘K): each sets the UI tokens; the terminal palette follows in app.js */
-html.desktop { --acc-l: 0.8; --acc-c: 0.12; --heat-h: 150; }
-html.desktop[data-theme="cyberpunk"] {
+html.app { --acc-l: 0.8; --acc-c: 0.12; --heat-h: 150; }
+html.app[data-theme="cyberpunk"] {
   --bg: rgb(9 9 18 / .95); --panel: rgb(16 16 30 / .85); --panel2: #1b1b33; --line: #23234a; --line2: #3a3a6e;
   --ink: #eaf2ff; --ink2: #c1cbe6; --muted: #9196c4; --ok: #00ff9f; --warn: #fcee0a; --bad: #ff2a6d; --info: #05d9e8;
   --acc-l: 0.84; --acc-c: 0.2; --heat-h: 195; }
-html.desktop[data-theme="cyberpunk"] h1 { letter-spacing: -.02em; text-transform: uppercase; }
-html.desktop[data-theme="cyberpunk"] .panel, html.desktop[data-theme="cyberpunk"] .card { border-radius: 4px; }
+html.app[data-theme="cyberpunk"] h1 { letter-spacing: -.02em; text-transform: uppercase; }
+html.app[data-theme="cyberpunk"] .panel, html.app[data-theme="cyberpunk"] .card { border-radius: 4px; }
 
-/* icons: shown in the desktop app; the public site keeps its text-only look */
+/* icons (html.app: the desktop app and the public site share one look) */
 .ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .stat .ic, .filters .ic { display: none; }
 .hello h1 em { font-style: normal; }
-html.desktop .filters .ic { display: inline-block; }
-html.desktop .filters button { display: inline-flex; align-items: center; gap: 7px; }
-html.desktop .hello .stats { display: flex; gap: 0; }
-html.desktop .hello .stat { display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; justify-content: start; padding: 8px 22px; background: none; border: 0; border-radius: 0; }
-html.desktop .hello .stat + .stat { border-left: 1px solid var(--line2); }
-html.desktop .hello .stat .ic { display: block; grid-row: span 2; width: 24px; height: 24px; color: var(--info); }
-html.desktop .hello .stat:nth-child(2) .ic { color: var(--bad); }
-html.desktop .hello .stat:nth-child(3) .ic { color: var(--warn); }
-html.desktop .hello .stat:nth-child(4) .ic { color: var(--acc); }
+html.app .filters .ic { display: inline-block; }
+html.app .filters button { display: inline-flex; align-items: center; gap: 7px; }
+html.app .hello .stats { display: flex; gap: 0; }
+html.app .hello .stat { display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; justify-content: start; padding: 8px 22px; background: none; border: 0; border-radius: 0; }
+html.app .hello .stat + .stat { border-left: 1px solid var(--line2); }
+html.app .hello .stat .ic { display: block; grid-row: span 2; width: 24px; height: 24px; color: var(--info); }
+html.app .hello .stat:nth-child(2) .ic { color: var(--bad); }
+html.app .hello .stat:nth-child(3) .ic { color: var(--warn); }
+html.app .hello .stat:nth-child(4) .ic { color: var(--acc); }
 
 /* Tokyo Night Neon (default): LED light on a pitch-black room. Neon is kept to edges and small marks;
    the home activity panel is a rainbow strip, everything with a project colour glows in that colour. */
-html.desktop[data-theme="tokyo-night"] {
+html.app[data-theme="tokyo-night"] {
   --bg: #040406; --panel: #0a0a0f; --panel2: #15151d; --line: #1c1c26; --line2: #2c2c3a;
   --ink: #f3f4ff; --ink2: #bcc0d4; --muted: #8b90aa; --ok: #39ff88; --warn: #ffd23f; --bad: #ff8a00; --info: #00e5ff;
   --acc-l: 0.74; --acc-c: 0.25; --heat-h: 200;
@@ -310,29 +310,29 @@ html.desktop[data-theme="tokyo-night"] {
   --glow: 0 0 10px -2px color-mix(in oklab, var(--acc) 70%, transparent), 0 0 32px -8px color-mix(in oklab, var(--acc) 45%, transparent), inset 0 0 18px -10px var(--acc);
   background: var(--bg);
 }
-html.desktop[data-theme="tokyo-night"] body { background: var(--bg); }
-html.desktop[data-theme="tokyo-night"] .bar { background: rgb(4 4 6 / .92); border-bottom: 0; }
-html.desktop[data-theme="tokyo-night"] .bar::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--led); opacity: .45;
+html.app[data-theme="tokyo-night"] body { background: var(--bg); }
+html.app[data-theme="tokyo-night"] .bar { background: rgb(4 4 6 / .92); border-bottom: 0; }
+html.app[data-theme="tokyo-night"] .bar::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--led); opacity: .45;
   box-shadow: 0 0 12px rgb(255 46 77 / .5), 0 0 18px rgb(0 229 255 / .3); }
 /* the rainbow strip: gradient edge, its blurred halo behind, and an opaque fill over the halo */
-html.desktop[data-theme="tokyo-night"] .hello + .cal { position: relative; isolation: isolate; border: 2px solid transparent;
+html.app[data-theme="tokyo-night"] .hello + .cal { position: relative; isolation: isolate; border: 2px solid transparent;
   background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--led) border-box; }
-html.desktop[data-theme="tokyo-night"] .hello + .cal::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; background: var(--led); filter: blur(14px); opacity: .45; z-index: -1; }
-html.desktop[data-theme="tokyo-night"] .hello + .cal::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: var(--panel); z-index: -1; }
-html.desktop[data-theme="tokyo-night"] .cal rect.top { filter: drop-shadow(0 0 3px color-mix(in oklab, var(--heat-4) 60%, transparent)); }
+html.app[data-theme="tokyo-night"] .hello + .cal::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; background: var(--led); filter: blur(14px); opacity: .45; z-index: -1; }
+html.app[data-theme="tokyo-night"] .hello + .cal::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: var(--panel); z-index: -1; }
+html.app[data-theme="tokyo-night"] .cal rect.top { filter: drop-shadow(0 0 3px color-mix(in oklab, var(--heat-4) 60%, transparent)); }
 /* single-colour LEDs in the project's colour */
-html.desktop[data-theme="tokyo-night"] :is(.card, .sessions, .tiles + .cal) { border: 2px solid var(--acc); background: #08080c; box-shadow: var(--glow); }
-html.desktop[data-theme="tokyo-night"] .card::before { display: none; }
-html.desktop[data-theme="tokyo-night"] .card:hover { transform: none; background: #08080c;
+html.app[data-theme="tokyo-night"] :is(.card, .sessions, .tiles + .cal) { border: 2px solid var(--acc); background: #08080c; box-shadow: var(--glow); }
+html.app[data-theme="tokyo-night"] .card::before { display: none; }
+html.app[data-theme="tokyo-night"] .card:hover { transform: none; background: #08080c;
   box-shadow: 0 0 14px 0 color-mix(in oklab, var(--acc) 80%, transparent), 0 0 44px -6px color-mix(in oklab, var(--acc) 55%, transparent), inset 0 0 22px -10px var(--acc); }
-html.desktop[data-theme="tokyo-night"] .sessions:focus-within { box-shadow: 0 0 14px 0 color-mix(in oklab, var(--acc) 75%, transparent), 0 0 48px -8px color-mix(in oklab, var(--acc) 50%, transparent), inset 0 0 22px -10px var(--acc); }
-html.desktop[data-theme="tokyo-night"] .term-slot { background: #000; }
-html.desktop[data-theme="tokyo-night"] .feed { border: 2px solid #ff2bd6; background: #08080c; box-shadow: 0 0 10px -2px rgb(255 43 214 / .7), 0 0 32px -8px rgb(255 43 214 / .4); }
-html.desktop[data-theme="tokyo-night"] .hello h1 em { font-style: italic; color: #c9a3ff; text-shadow: 0 0 18px rgb(177 120 255 / .35); }
-html.desktop[data-theme="tokyo-night"] .avatar { background: conic-gradient(from 200deg, #00e5ff, #6a5cff, #b178ff, #00e5ff); box-shadow: 0 0 16px rgb(106 92 255 / .3); }
-html.desktop[data-theme="tokyo-night"] .hello .stat.warn b { color: var(--ink); } /* the icon carries the colour here */
-html.desktop[data-theme="tokyo-night"] .hello .stat .ic { filter: drop-shadow(0 0 6px currentColor); }
-html.desktop[data-theme="tokyo-night"] .hello .stat:nth-child(4) .ic { color: #ff2bd6; }
-html.desktop[data-theme="tokyo-night"] .filters button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding: 6px 10px 8px; }
-html.desktop[data-theme="tokyo-night"] .filters button.on { background: none; color: #fff; border-bottom-color: #00e5ff; box-shadow: 0 10px 14px -10px #00e5ff; }
-html.desktop[data-theme="tokyo-night"] .filters button.on .ic { color: #00e5ff; filter: drop-shadow(0 0 5px #00e5ff); }
+html.app[data-theme="tokyo-night"] .sessions:focus-within { box-shadow: 0 0 14px 0 color-mix(in oklab, var(--acc) 75%, transparent), 0 0 48px -8px color-mix(in oklab, var(--acc) 50%, transparent), inset 0 0 22px -10px var(--acc); }
+html.app[data-theme="tokyo-night"] .term-slot { background: #000; }
+html.app[data-theme="tokyo-night"] .feed { border: 2px solid #ff2bd6; background: #08080c; box-shadow: 0 0 10px -2px rgb(255 43 214 / .7), 0 0 32px -8px rgb(255 43 214 / .4); }
+html.app[data-theme="tokyo-night"] .hello h1 em { font-style: italic; color: #c9a3ff; text-shadow: 0 0 18px rgb(177 120 255 / .35); }
+html.app[data-theme="tokyo-night"] .avatar { background: conic-gradient(from 200deg, #00e5ff, #6a5cff, #b178ff, #00e5ff); box-shadow: 0 0 16px rgb(106 92 255 / .3); }
+html.app[data-theme="tokyo-night"] .hello .stat.warn b { color: var(--ink); } /* the icon carries the colour here */
+html.app[data-theme="tokyo-night"] .hello .stat .ic { filter: drop-shadow(0 0 6px currentColor); }
+html.app[data-theme="tokyo-night"] .hello .stat:nth-child(4) .ic { color: #ff2bd6; }
+html.app[data-theme="tokyo-night"] .filters button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding: 6px 10px 8px; }
+html.app[data-theme="tokyo-night"] .filters button.on { background: none; color: #fff; border-bottom-color: #00e5ff; box-shadow: 0 10px 14px -10px #00e5ff; }
+html.app[data-theme="tokyo-night"] .filters button.on .ic { color: #00e5ff; filter: drop-shadow(0 0 5px #00e5ff); }
