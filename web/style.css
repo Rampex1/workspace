@@ -396,7 +396,7 @@ html.app[data-theme="tokyo-night"] .filters button.on .ic { color: #00e5ff; filt
 .unpin:hover { opacity: 1; color: var(--bad); }
 .pin-btn, .site-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; margin: -4px -6px 0 4px; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .15s, color .15s; }
 .pin-btn .ic, .site-btn .ic { display: block; width: 14px; height: 14px; }
-.card:hover .pin-btn, .site-btn, .pin-btn:focus-visible, .pin-btn[aria-pressed="true"], #crumbs .pin-btn { opacity: 1; }
+.card:hover .pin-btn, .card:hover .site-btn, .site-btn:focus-visible, .pin-btn:focus-visible, .pin-btn[aria-pressed="true"], #crumbs .pin-btn { opacity: 1; }
 .pin-btn:hover, .site-btn:hover { color: var(--ink); background: var(--panel2); }
 .pin-btn[aria-pressed="true"] { color: var(--acc); }
 #crumbs .pin-btn { margin: 0; }
