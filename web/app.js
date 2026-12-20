@@ -118,7 +118,7 @@ function calendar(days, h, tip = (k, n) => `${k}: ${n} commit${n === 1 ? '' : 's
     if (row === 0 && d.getMonth() !== lastMonth && d.getDate() <= 7) { lastMonth = d.getMonth(); months += `<text x="${X0 + col * C}" y="12">${d.toLocaleString('en', { month: 'short' })}</text>`; }
   }
   const labels = [[1, 'Mon'], [3, 'Wed'], [5, 'Fri']].map(([r, t]) => `<text x="0" y="${Y0 + r * C + 9}">${t}</text>`).join('');
-  return `<svg viewBox="0 0 ${X0 + 53 * C} ${Y0 + 7 * C}" role="img" aria-label="Commit calendar"><g style="font:500 10px var(--mono);fill:var(--muted)">${months}${labels}</g>${cells}</svg>
+  return `<div class="cal-scroll"><svg viewBox="0 0 ${X0 + 53 * C} ${Y0 + 7 * C}" role="img" aria-label="Commit calendar"><g style="font:500 10px var(--mono);fill:var(--muted)">${months}${labels}</g>${cells}</svg></div>
     <div class="cal-foot">less ${[0, 1, 2, 3, 4].map((l) => `<i style="background:${level(h, l)}"></i>`).join('')} more</div>`;
 }
 // A heat-map level's colour. The home calendar (h = 'var(--heat-h)') lets a theme set each level as --heat-1..4.
