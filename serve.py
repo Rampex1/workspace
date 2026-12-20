@@ -684,7 +684,12 @@ def publish():
                 return print("Snapshot unchanged, nothing to publish")
         except subprocess.CalledProcessError:
             pass  # no gh-pages yet
-        run("commit", "-q", "--no-verify", "-m", "Snapshot")
+        # Keep automatic Pages snapshots off the developer's contribution graph.
+        bot = "Workspace Snapshot Bot"
+        email = "snapshot@workspace.invalid"
+        subprocess.run(["git", "commit", "-q", "--no-verify", "-m", "Snapshot"], cwd=site, check=True,
+                       env=dict(os.environ, GIT_AUTHOR_NAME=bot, GIT_AUTHOR_EMAIL=email,
+                                GIT_COMMITTER_NAME=bot, GIT_COMMITTER_EMAIL=email))
         run("push", "-q", "--force", url, "HEAD:gh-pages")  # a deploy branch: only ever the latest snapshot
         print("Published snapshot to gh-pages")
 
