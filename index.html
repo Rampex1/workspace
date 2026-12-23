@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspace</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' gradientUnits='userSpaceOnUse' x1='7' y1='10' x2='57' y2='54'><stop offset='0' stop-color='%2319e3b6'/><stop offset='.4' stop-color='%235b8cff'/><stop offset='.7' stop-color='%23b07bff'/><stop offset='1' stop-color='%23ff5fc8'/></linearGradient></defs><rect width='64' height='64' rx='14' fill='%230b0b10'/><g transform='translate(6.4 6.4) scale(.8)'><rect x='7' y='10' width='50' height='44' rx='10' fill='none' stroke='url(%23g)' stroke-width='3.5'/><path d='M19 26 L27 32 L19 38' fill='none' stroke='url(%23g)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/><path d='M32 40 H44' stroke='url(%23g)' stroke-width='4' stroke-linecap='round'/></g></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=505338cd99">
+<script src="https://cdn.jsdelivr.net/npm/marked@15/marked.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js" defer></script>
+<script src="app.js?v=505338cd99" defer></script>
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="#/"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="wsg" gradientUnits="userSpaceOnUse" x1="7" y1="10" x2="57" y2="54"><stop offset="0" stop-color="#19e3b6"/><stop offset=".4" stop-color="#5b8cff"/><stop offset=".7" stop-color="#b07bff"/><stop offset="1" stop-color="#ff5fc8"/></linearGradient></defs><rect x="7" y="10" width="50" height="44" rx="10" fill="none" stroke="url(#wsg)" stroke-width="4"/><path d="M19 26 L27 32 L19 38" fill="none" stroke="url(#wsg)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 40 H44" stroke="url(#wsg)" stroke-width="4.5" stroke-linecap="round"/></svg>Workspace</a>
+  <nav id="pins" aria-label="Pinned projects"></nav>
+  <nav id="crumbs"></nav>
+  <button id="team-search" type="button">Search <kbd>⌘ K</kbd></button>
+  <span class="live" id="live" title="Data is read live from your repos">live</span>
+  <button class="refresh" id="refresh" type="button" title="Refresh (r)">↻</button>
+</header>
+<main id="app" aria-live="polite"></main>
+<div id="boot" role="status" aria-label="Loading"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bootg" gradientUnits="userSpaceOnUse" x1="7" y1="10" x2="57" y2="54"><stop offset="0" stop-color="#19e3b6"/><stop offset=".4" stop-color="#5b8cff"/><stop offset=".7" stop-color="#b07bff"/><stop offset="1" stop-color="#ff5fc8"/></linearGradient></defs>
+  <rect class="frame" x="7" y="10" width="50" height="44" rx="10" pathLength="100"/><rect class="run" x="7" y="10" width="50" height="44" rx="10" pathLength="100"/>
+  <path class="chev" d="M19 26 L27 32 L19 38"/><path class="cursor" d="M32 40 H44"/></svg>
+  <div class="track" aria-hidden="true"><div class="fill"></div>
+    <svg class="runner" viewBox="0 0 48 60"><defs><linearGradient id="rung" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19e3b6"/><stop offset="1" stop-color="#5b8cff"/></linearGradient></defs>
+      <g class="speed" stroke="#5b8cff" stroke-width="2" stroke-linecap="round"><path d="M2 18 H10"/><path d="M0 28 H9" opacity=".7"/><path d="M4 38 H11" opacity=".45"/></g>
+      <g class="lean"><g class="leg l2"><path d="M27 34 L27 41.5" stroke="#c99572" stroke-width="3.6" stroke-linecap="round"/><g class="shin"><path d="M27 41.5 L27 48" stroke="#c99572" stroke-width="3.3" stroke-linecap="round"/><path d="M25 48.6 h7.4 a2.2 2.2 0 0 1 0 4.4 h-7.4 z" fill="#a0508a"/><path d="M25 52.4 h9" stroke="#eef2ff" stroke-width="1.1"/></g></g><g class="arm a2"><path d="M27 19 L27 24.5 L31.2 22.8" stroke="#c99572" stroke-width="3.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31.8" cy="22.5" r="1.9" fill="#c99572"/></g>
+        <path d="M22.5 31 h9 v4.5 a1.5 1.5 0 0 1 -1.5 1.5 h-6 a1.5 1.5 0 0 1 -1.5 -1.5 z" fill="#7a5cff"/>
+        <path d="M23 17 h8 a2.5 2.5 0 0 1 2.5 2.5 v11.5 h-13 v-11.5 a2.5 2.5 0 0 1 2.5 -2.5 z" fill="url(#rung)"/>
+        <text x="27" y="27.5" font-size="5.5" font-weight="800" text-anchor="middle" fill="#0b0b14" font-family="system-ui">7</text>
+        <g class="leg l1"><path d="M27 34 L27 41.5" stroke="#f2c6a0" stroke-width="3.6" stroke-linecap="round"/><g class="shin"><path d="M27 41.5 L27 48" stroke="#f2c6a0" stroke-width="3.3" stroke-linecap="round"/><path d="M25 48.6 h7.4 a2.2 2.2 0 0 1 0 4.4 h-7.4 z" fill="#ff5fc8"/><path d="M25 52.4 h9" stroke="#eef2ff" stroke-width="1.1"/></g></g>
+        <g class="head"><circle cx="28" cy="9" r="6.6" fill="#f2c6a0"/>
+          <path d="M21.6 9.5 C21 3.5 26 1 30 2.2 C33 3 34.6 5 34.4 7 L29 6.2 L27.5 8.5 L25 7.4 L24 10.5 Z" fill="#2b2140"/>
+          <path d="M21.8 6.8 Q28 4.6 34.4 6.6" stroke="#ff5fc8" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+          <circle cx="31.4" cy="9.2" r="1" fill="#1a1426"/><path d="M30 12.2 Q31.6 13.4 33 12.2" stroke="#1a1426" stroke-width=".9" fill="none" stroke-linecap="round"/>
+          <circle cx="25.6" cy="10.6" r="1.2" fill="#e3a98a"/></g>
+        <g class="arm a1"><path d="M27 19 L27 24.5 L31.2 22.8" stroke="#f2c6a0" stroke-width="3.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31.8" cy="22.5" r="1.9" fill="#f2c6a0"/></g></g></svg>
+    <div class="finish"><i class="pole"></i><i class="pole r"></i><b class="banner"></b><i class="tape"></i><i class="tape r"></i><i class="confetti" style="--x:-40px;--y:-60px;--r:200deg;--c:#19e3b6"></i><i class="confetti" style="--x:-24px;--y:-82px;--r:-160deg;--c:#ff5fc8"></i><i class="confetti" style="--x:-8px;--y:-92px;--r:300deg;--c:#ffd23f"></i><i class="confetti" style="--x:10px;--y:-88px;--r:-240deg;--c:#5b8cff"></i><i class="confetti" style="--x:26px;--y:-76px;--r:180deg;--c:#b07bff"></i><i class="confetti" style="--x:42px;--y:-58px;--r:-300deg;--c:#19e3b6"></i><i class="confetti" style="--x:-52px;--y:-30px;--r:260deg;--c:#ffd23f"></i><i class="confetti" style="--x:54px;--y:-34px;--r:-200deg;--c:#ff5fc8"></i><i class="confetti" style="--x:-30px;--y:-104px;--r:140deg;--c:#b07bff"></i><i class="confetti" style="--x:32px;--y:-106px;--r:-120deg;--c:#ffd23f"></i><i class="confetti" style="--x:0px;--y:-70px;--r:360deg;--c:#ff5fc8"></i><i class="confetti" style="--x:-16px;--y:-50px;--r:-90deg;--c:#5b8cff"></i></div></div></div>
+<script>
+window.bootDone = () => {
+  window.bootDone = null;
+  const el = document.getElementById('boot');
+  el.classList.add('won', 'gone');
+  setTimeout(() => el.remove(), 180);
+};
+</script>
+</body>
+</html>
