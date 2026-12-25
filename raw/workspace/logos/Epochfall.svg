@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Epochfall">
-  <rect width="128" height="128" rx="28" fill="#10283b"/>
-  <circle cx="64" cy="52" r="34" fill="#ef5435"/>
-  <path d="M18 57 64 30l46 27v9H18Z" fill="#10283b"/>
-  <path d="M19 57 64 31l45 26v5H19Z" fill="#ffc556"/>
-  <path d="M42 54 64 41l22 13Z" fill="#b63524"/>
-  <path fill="#fff0bd" d="M27 67h13v23H27zm61 0h13v23H88zM52 67h26v6H60v4h15v5H60v4h18v5H52zM24 95h80v6H24zm-6 10h92v5H18z"/>
-</svg>
